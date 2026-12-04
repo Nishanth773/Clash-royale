@@ -1,0 +1,16 @@
+{
+  "hand": [
+    "Valkyrie",
+    "Knight",
+    "Skeleton Army",
+    "Musketeer"
+  ],
+  "next": "Hog Rider",
+  "elixir": 9.0,
+  "running": true,
+  "selected": 1,
+  "size": [
+    540,
+    960
+  ]
+}

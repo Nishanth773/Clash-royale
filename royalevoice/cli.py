@@ -270,10 +270,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     a = asub.add_parser("remove")
     a.add_argument("phrase")
     sp.set_defaults(func=cmd_alias)
+
+    from .phase2_cli import add_phase2_commands  # Phase 2: simulator, vision, assist
+
+    add_phase2_commands(sub)
     return p
 
 
 def main(argv: Optional[list[str]] = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["simulator"]:  # the simulator has its own option parser
+        from .simulator.main import main as simulator_main
+
+        return simulator_main(argv[1:])
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(level=getattr(logging, str(args.log_level).upper(), logging.WARNING))
     return args.func(args)

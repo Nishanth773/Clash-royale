@@ -1,0 +1,69 @@
+{
+  "machine": "Linux x86_64, 4 logical CPUs, Python 3.13.18",
+  "frames": 328,
+  "seconds": 10.02,
+  "frames_per_second": 32.73,
+  "target_fps": "unpaced",
+  "frame_sizes": [
+    [
+      1280,
+      1024
+    ]
+  ],
+  "screen_status_counts": {
+    "gameplay": 328
+  },
+  "latency_ms": {
+    "capture": {
+      "mean": 9.72,
+      "p50": 9.51,
+      "p95": 11.56,
+      "max": 22.01
+    },
+    "arena_detect": {
+      "mean": 6.67,
+      "p50": 6.63,
+      "p95": 8.32,
+      "max": 12.38
+    },
+    "screen_detect": {
+      "mean": 3.68,
+      "p50": 3.68,
+      "p95": 4.26,
+      "max": 6.41
+    },
+    "cards": {
+      "mean": 4.75,
+      "p50": 4.88,
+      "p95": 5.51,
+      "max": 7.51
+    },
+    "elixir": {
+      "mean": 0.35,
+      "p50": 0.35,
+      "p95": 0.45,
+      "max": 0.66
+    },
+    "mapping": {
+      "mean": 0.12,
+      "p50": 0.11,
+      "p95": 0.17,
+      "max": 0.28
+    },
+    "vision_total": {
+      "mean": 15.57,
+      "p50": 15.57,
+      "p95": 18.05,
+      "max": 22.47
+    },
+    "frame_to_state": {
+      "mean": 15.73,
+      "p50": 15.73,
+      "p95": 18.22,
+      "max": 22.63
+    }
+  },
+  "cpu_percent_of_one_core": 125.7,
+  "memory_rss_mb": 94.2,
+  "memory_growth_mb": 20.9
+}

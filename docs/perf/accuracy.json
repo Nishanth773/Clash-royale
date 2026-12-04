@@ -1,0 +1,44 @@
+{
+  "sizes": [
+    [
+      540,
+      960
+    ],
+    [
+      1080,
+      1920
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      400,
+      700
+    ],
+    [
+      720,
+      1280
+    ],
+    [
+      300,
+      540
+    ]
+  ],
+  "cards": {
+    "total": 576,
+    "correct": 576,
+    "unknown": 0,
+    "wrong": 0,
+    "min_margin_correct": 0.125,
+    "errors": [],
+    "distinct_cards_in_hands": 47,
+    "catalog_size": 47
+  },
+  "elixir": {
+    "total": 246,
+    "within_0_15": 246,
+    "digit_correct": 246,
+    "max_abs_error": 0.081
+  }
+}

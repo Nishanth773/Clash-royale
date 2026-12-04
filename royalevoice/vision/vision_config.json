@@ -1,0 +1,20 @@
+{
+  "_comment": "Colour ranges (OpenCV HSV: H 0-180, S 0-255, V 0-255) for the TRAINING SIMULATOR's palette. Tune here if you restyle the simulator; nothing is read from simulator code.",
+  "hsv": {
+    "grass":        [[45, 70, 50],   [75, 255, 255]],
+    "river":        [[92, 110, 70],  [106, 255, 255]],
+    "bridge":       [[6, 80, 40],    [20, 255, 255]],
+    "enemy_low":    [[0, 100, 60],   [8, 255, 255]],
+    "enemy_high":   [[170, 100, 60], [180, 255, 255]],
+    "player":       [[109, 100, 60], [126, 255, 255]],
+    "elixir":       [[136, 110, 140], [156, 255, 255]],
+    "bar_outline":  [[128, 20, 215], [152, 90, 255]],
+    "white":        [[0, 0, 200],    [180, 70, 255]]
+  },
+  "detection_pixels": 200000,
+  "arena_aspect": [0.6, 0.95],
+  "hand_height_ratio": 0.357,
+  "overlay_grass_value": 110,
+  "card_match": {"template_size": [84, 108], "min_score": 0.75, "min_margin": 0.03},
+  "elixir": {"max": 10, "segments": 10}
+}

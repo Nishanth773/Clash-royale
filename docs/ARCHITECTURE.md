@@ -1,4 +1,4 @@
-# Architecture (Phase 1)
+# Architecture (Phases 1 and 2)
 
 ```
  microphone ──► MicrophoneSource ─┐          (PortAudio callback thread: copy only)
@@ -60,3 +60,38 @@ because stopping is always the safe direction.
 - Inside one phrase: `Valkyrie left bridge, no, right bridge` → one command, `corrected: true`.
 - Across phrases: `no, right bridge` alone → `{"action": "correct", "position": "right_bridge"}`;
   the queue (Phase 3) applies it to the last queued command and re-runs `check_placement`.
+
+
+# Phase 2: training simulator, vision, GameState
+
+```
+ simulator process (pygame window, "RoyaleVoice Training Simulator")      <- the user plays it
+        |  pixels on screen only
+        v
+ vision/screen_capture  MSSSource (window | region | whole monitor) / ImageFolderSource / ArraySource
+        |  Frame(image BGR, timestamp, index, source, origin, capture_ms)   ScreenCapture: thread, fps, ring buffer
+        v
+ vision/arena_detector  HSV segmentation: grass block, river, bridges, 6 towers -> ArenaLayout
+ vision/screen_detector hand panel, 4 card slots + next slot, elixir bar/number; status gameplay|overlay|partial|no_game
+ vision/card_detector   colour NCC vs templates (+ grey tie-break), min score/margin -> name or unknown, confidence, dimmed
+ vision/card_tracker    debounce over frames, slot changes, played-card inference -> RotationInfo
+ vision/elixir_detector bar fill fraction + digit templates, cross-checked -> value, confidence
+ vision/coordinate_mapper + calibration   landmarks -> normalised (u, v) -> frame px -> desktop px
+        v
+ vision/pipeline        VisionPipeline.process(frame) -> GameState (+ per-stage latency)
+                        VisionService: background thread -> game/GameStateStore (thread-safe, snapshots, listeners)
+        v
+ integration/phase1_adapter   Phase 1 ValidationReport (schema 1.0) -> IncomingCommand list in dispatch order
+ integration/command_validator GameStateValidator: hand, elixir (projected through the phrase), position, confidence,
+                               connection/staleness -> ActionRecommendation (mode recommendation_only, execute false)
+ integration/runner            AssistSession: text or VoiceEngine results -> recommendations, JSONL log
+```
+
+Coordinates: `u` runs left to right across the arena, `v` from the enemy's back wall (0) to
+yours (1). Named positions are computed from detected landmarks (bridges, river, towers), so
+they follow the arena at any window size or aspect ratio. Calibration stores landmarks in
+normalised form plus optional per-position overrides.
+
+Separation from the simulator: the simulator is only a separate window. Runtime vision,
+game and integration code never imports it; the simulator's `ground_truth()` is used only by
+tests to check what vision reported.

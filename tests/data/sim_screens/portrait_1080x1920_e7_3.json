@@ -1,0 +1,16 @@
+{
+  "hand": [
+    "Valkyrie",
+    "Mini P.E.K.K.A",
+    "Knight",
+    "Fireball"
+  ],
+  "next": "Hog Rider",
+  "elixir": 7.3,
+  "running": true,
+  "selected": null,
+  "size": [
+    1080,
+    1920
+  ]
+}

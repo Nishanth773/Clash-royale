@@ -1,0 +1,16 @@
+{
+  "hand": [
+    "The Log",
+    "Skeleton Army",
+    "Hog Rider",
+    "Valkyrie"
+  ],
+  "next": "Knight",
+  "elixir": 10.0,
+  "running": true,
+  "selected": null,
+  "size": [
+    400,
+    700
+  ]
+}

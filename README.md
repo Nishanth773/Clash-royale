@@ -1,8 +1,18 @@
 # RoyaleVoice AI
 
-Offline voice command engine for a Clash Royale assistant. **Phase 1**: microphone capture,
-voice activity detection, offline speech recognition, intent parsing, aliases and validation.
-Vision, game state, queue, simulator execution and HUD come in later phases.
+Offline voice command engine for a Clash Royale assistant.
+
+- **Phase 1**: microphone capture, voice activity detection, offline speech recognition,
+  intent parsing, aliases and validation.
+- **Phase 2**: a project-owned **training simulator** plus computer vision that reads the
+  simulator's rendered screen (cards, elixir, arena) into a `GameState`, and checks Phase 1
+  commands against it. **Recommendations only: nothing is clicked, tapped or deployed.**
+- Queue, execution and HUD come in later phases.
+
+> **The training simulator is not Clash Royale.** It is an original, Clash Royale-inspired
+> practice arena written for this project (`royalevoice/simulator/`). All of its graphics,
+> including the card art, are drawn from code. No Clash Royale assets are used, copied or
+> distributed, and nothing in this project connects to or has been tested against the original game.
 
 Everything runs on your PC. After the one-time model download, no audio or text leaves it
 (the optional Gemini text fallback is off unless you turn it on).
@@ -21,7 +31,7 @@ Everything runs on your PC. After the one-time model download, no audio or text 
    py -3.11 -m venv .venv
    .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python -m pytest -q            # 171 pass, 2 skipped (real-model tests, see below)
+   python -m pytest -q            # 252 pass, 3-4 skipped (real-model tests; live-simulator tests need a display)
    ```
 3. Download the speech model once (about 75 MB for `tiny.en`, 145 MB for `base.en`; needs internet this one time):
    ```powershell
@@ -52,6 +62,57 @@ background noise then.
 Settings live in `%APPDATA%\RoyaleVoice\settings.json` (aliases in `aliases.json` next to it).
 The most useful knob is `audio.vad_hangover_ms` (default 350): how long a pause ends a phrase.
 Lower is faster but may cut slow speakers. See `royalevoice/config/settings.py` for all keys.
+
+## Phase 2: training simulator and vision
+
+Everything below runs offline. `pip install -r requirements.txt` already installs
+pygame, opencv-python, mss and psutil.
+
+**1. Start the simulator** (its own window, resizable):
+```powershell
+python -m royalevoice simulator                 # 540x960, seed 7, starts running
+python -m royalevoice simulator --width 1080 --height 1920 --seed 3 --stopped
+```
+Keys: `1`-`4` select a card, `Shift+1`-`4` (or select then click the arena) play it,
+`Space` start/stop, `R` reset, `S` save a screenshot plus a ground-truth JSON to
+`logs/screenshots/`, `Esc` quit. You play the cards yourself; Phase 2 never does.
+
+**2. Watch what the vision sees** (development-only debug window, second terminal):
+```powershell
+python -m royalevoice vision debug                       # live: boxes, names, confidences, elixir, positions, latency
+python -m royalevoice vision debug --snapshot dbg.png    # one annotated frame, no window
+python -m royalevoice vision debug --images tests\data\sim_screens --loop   # replay saved screenshots
+```
+The capture finds the window titled "RoyaleVoice Training Simulator". If it can't, it grabs
+the whole monitor and the detector finds the arena in it; `--region x,y,w,h` pins a region.
+
+**3. Calibrate** (optional; positions also work without it):
+```powershell
+python -m royalevoice vision calibrate     # saves calibration.json next to settings.json
+```
+
+**4. Voice or typed commands checked against what's on screen:**
+```powershell
+python -m royalevoice assist --once "Fireball the left bridge"
+python -m royalevoice assist --voice       # microphone -> Phase 1 -> GameState check
+```
+Each command comes back as `valid`, `card_unavailable`, `insufficient_elixir` (with a wait
+estimate), `unknown_position`, `invalid_placement`, `low_recognition_confidence`,
+`simulator_disconnected`, `stale_state` or `not_in_gameplay`, with the card's slot and the
+target screen pixel. Every recommendation has `"execute": false`. Log: `logs/recommendations.jsonl`.
+
+**5. Performance:** `python -m royalevoice vision bench --seconds 20 --output perf.json`.
+
+**Card reference images** live in `royalevoice/assets/cards/templates/` (one PNG per card plus
+`index.json`). Regenerate them all with `python -m royalevoice vision templates --from-renderer`,
+or add one from a screenshot:
+`python -m royalevoice vision templates --from-screenshot shot.png --slot 2 --card "Fireball"`.
+
+**Tests:** `python -m pytest -q`. The two live tests in `tests/test_live_simulator.py` open the
+real simulator and capture the screen; they run on a desktop and skip on a headless machine
+(on Linux use `xvfb-run -a python -m pytest -q`).
+
+Details: [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md), [docs/PHASE3_INTEGRATION_GUIDE.md](docs/PHASE3_INTEGRATION_GUIDE.md).
 
 ## What it understands
 
@@ -102,5 +163,8 @@ This path has unit tests with a fake client only; it has not been run against th
 - docs/PHASE1_REPORT.md — files, dependencies, test results, measured latency
 - docs/PHASE1_AUDIT.md — requirement-by-requirement audit
 - docs/command_schema.json — JSON Schema of the command output (the Phase 2 contract)
+- docs/PHASE2_REPORT.md — Phase 2 completion report, acceptance criteria, test and performance results
+- docs/PHASE3_INTEGRATION_GUIDE.md — what Phase 3 builds on and the rules it must keep
+- docs/perf/*.json — raw Phase 2 performance runs
 - docs/MASTER_SPEC.md — the project brief
 - CLAUDE.md — rules for future development phases

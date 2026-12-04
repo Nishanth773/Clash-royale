@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")  # render the simulator off-screen in tests
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import pytest
 
@@ -51,3 +55,28 @@ def tts_dir():
     if not (d / "manifest.json").exists():
         pytest.skip("synthetic samples missing: python scripts/make_tts_samples.py samples/tts")
     return d
+
+
+# ----------------------------------------------------------------- Phase 2
+SIM_SCREENS = ROOT / "tests" / "data" / "sim_screens"
+
+
+@pytest.fixture
+def make_game():
+    from royalevoice.simulator import SimulatorConfig, SimulatorGame
+
+    def make(**kw):
+        return SimulatorGame(SimulatorConfig(**kw))
+
+    return make
+
+
+@pytest.fixture
+def render():
+    """game, (w, h) -> BGR screenshot rendered off-screen (what a capture would see)."""
+    from royalevoice.simulator.render import render_frame
+
+    def go(game, size=(540, 960)):
+        return render_frame(game, size)[:, :, ::-1].copy()
+
+    return go

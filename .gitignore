@@ -10,3 +10,6 @@ models/
 samples/my_voice/
 latency*.json
 latency*.csv
+logs/
+screenshots/
+sim_screens_out/

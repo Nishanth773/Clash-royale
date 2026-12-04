@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "royalevoice"
-version = "0.1.0"
-description = "RoyaleVoice AI - offline voice command engine for a Clash Royale assistant"
+version = "0.2.0"
+description = "RoyaleVoice AI - offline voice commands plus a training simulator and screen vision (recommendation only)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,6 +13,10 @@ dependencies = [
   "sounddevice>=0.4.6",
   "rapidfuzz>=3.6",
   "faster-whisper>=1.0.3",
+  "pygame>=2.5",
+  "opencv-python>=4.8",
+  "mss>=9.0",
+  "psutil>=5.9",
 ]
 
 [project.optional-dependencies]
@@ -28,7 +32,10 @@ include = ["royalevoice*"]
 
 [tool.setuptools.package-data]
 "royalevoice.config" = ["*.json"]
+"royalevoice.vision" = ["*.json"]
+"royalevoice.assets" = ["cards/templates/*.png", "cards/templates/*.json", "digits/*.png", "digits/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: needs a downloaded speech model"]
+filterwarnings = ["ignore::DeprecationWarning:pygame.*"]

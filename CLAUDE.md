@@ -24,7 +24,20 @@ royalevoice/voice         sources (mic/file) -> HPF -> VAD -> preprocess -> reco
 royalevoice/app.py        builds the text pipeline from Settings
 royalevoice/cli.py        `python -m royalevoice ...`
 tests/                    pytest; real-model tests skip unless a model is configured
-Phase 2+ adds: vision/, game_state/, queue/, execution/, hud/ (not created yet on purpose).
+royalevoice/simulator     Phase 2 training simulator (pygame). NOT Clash Royale; all art drawn from code
+royalevoice/vision        capture (MSS) -> arena/screen detection -> cards, elixir -> coordinates; pipeline, debug view
+royalevoice/game          GameState, GameStateStore (thread-safe), connection status
+royalevoice/integration   Phase 1 report -> commands -> GameStateValidator -> recommendations (execute=false)
+royalevoice/assets        card + digit reference images (regenerate: vision templates --from-renderer)
+Phase 3+ adds: queue/, execution/ (simulator only), hud/ (not created yet on purpose).
+
+## Phase 2 rules
+- Vision reads pixels only. Nothing under royalevoice/vision, game or integration may import
+  royalevoice.simulator (test_runtime_vision_code_does_not_read_simulator_state enforces it).
+  Ground truth from the simulator is for tests only.
+- Never invent a recognition: below min_score or min_margin a slot is `null`/unknown.
+- Phase 2 only recommends. ActionRecommendation.to_dict() always has execute=false.
+- Never claim testing against the original game; there is none.
 
 ## Workflow per phase
 1. Read this file, docs/ARCHITECTURE.md and the relevant modules.
@@ -35,3 +48,7 @@ Phase 2+ adds: vision/, game_state/, queue/, execution/, hud/ (not created yet o
 python -m pytest -q
 python -m royalevoice parse "hog left bridge then log right"
 python -m royalevoice bench samples/tts --realtime
+python -m royalevoice simulator
+python -m royalevoice vision debug
+python -m royalevoice assist --once "fireball left bridge"
+xvfb-run -a python -m pytest -q   # Linux headless: includes the live simulator tests
