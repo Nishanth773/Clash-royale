@@ -42,50 +42,162 @@ def list_windows() -> list[WindowRecord]:
     return []
 
 
+def _user32():  # pragma: no cover - Windows only
+    """user32 with argument/return types declared: without them ctypes truncates 64-bit
+    handles to C int and can't pass POINT by value reliably."""
+    import ctypes
+    from ctypes import wintypes
+
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    H = wintypes.HWND
+    u.WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, H, wintypes.LPARAM)
+    for name, args, res in (
+        ("EnumWindows", [u.WNDENUMPROC, wintypes.LPARAM], wintypes.BOOL),
+        ("EnumChildWindows", [H, u.WNDENUMPROC, wintypes.LPARAM], wintypes.BOOL),
+        ("IsWindowVisible", [H], wintypes.BOOL), ("IsIconic", [H], wintypes.BOOL),
+        ("GetWindowTextLengthW", [H], ctypes.c_int),
+        ("GetWindowTextW", [H, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        ("GetClassNameW", [H, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        ("GetWindowRect", [H, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+        ("GetClientRect", [H, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+        ("ClientToScreen", [H, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+        ("GetWindowThreadProcessId", [H, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
+        ("GetForegroundWindow", [], H),
+        ("WindowFromPoint", [wintypes.POINT], H),
+        ("GetAncestor", [H, wintypes.UINT], H),
+    ):
+        f = getattr(u, name)
+        f.argtypes, f.restype = args, res
+    return u
+
+
+def _set_dpi_aware() -> None:  # pragma: no cover - Windows only
+    """Physical pixels, the same coordinates MSS captures in (Qt sets the same mode)."""
+    import ctypes
+
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+def _cloaked(hwnd) -> bool:  # pragma: no cover - Windows only
+    """DWM-cloaked windows (other virtual desktops, suspended UWP apps) report "visible" but
+    are not on screen."""
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        v = wintypes.DWORD(0)
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(v), ctypes.sizeof(v))
+        return bool(v.value)
+    except Exception:
+        return False
+
+
+def _record_win32(u, hwnd, fg, psutil) -> Optional[WindowRecord]:  # pragma: no cover - Windows only
+    import ctypes
+    from ctypes import wintypes
+
+    visible, iconic = bool(u.IsWindowVisible(hwnd)), bool(u.IsIconic(hwnd))
+    if not visible and not iconic:
+        return None
+    n = u.GetWindowTextLengthW(hwnd)
+    if n <= 0:
+        return None
+    buf = ctypes.create_unicode_buffer(n + 1)
+    u.GetWindowTextW(hwnd, buf, n + 1)
+    cls = ctypes.create_unicode_buffer(256)
+    u.GetClassNameW(hwnd, cls, 256)
+    rc, crc, pt = wintypes.RECT(), wintypes.RECT(), wintypes.POINT(0, 0)
+    u.GetWindowRect(hwnd, ctypes.byref(rc))
+    u.GetClientRect(hwnd, ctypes.byref(crc))
+    u.ClientToScreen(hwnd, ctypes.byref(pt))
+    pid = wintypes.DWORD()
+    u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    try:
+        exe = psutil.Process(pid.value).name()
+    except Exception:
+        exe = None
+    h = int(hwnd)
+    rec = WindowRecord(str(h), buf.value, exe, pid.value, cls.value,
+                       Rect(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top),
+                       Rect(pt.x, pt.y, crc.right - crc.left, crc.bottom - crc.top), iconic, visible, h == fg)
+    rec.extra["cloaked"] = _cloaked(h)
+    return rec
+
+
 def _list_win32() -> list[WindowRecord]:  # pragma: no cover - Windows only
     import ctypes
     from ctypes import wintypes
 
     import psutil
 
-    user32 = ctypes.windll.user32
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        pass
-    fg = int(user32.GetForegroundWindow() or 0)
+    _set_dpi_aware()
+    u = _user32()
+    fg = int(u.GetForegroundWindow() or 0)
     out: list[WindowRecord] = []
-    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    errors: list[str] = []
 
     def cb(hwnd, _):
-        visible, iconic = bool(user32.IsWindowVisible(hwnd)), bool(user32.IsIconic(hwnd))
-        if not visible and not iconic:
-            return True
-        n = user32.GetWindowTextLengthW(hwnd)
-        if n <= 0:
-            return True
-        buf = ctypes.create_unicode_buffer(n + 1)
-        user32.GetWindowTextW(hwnd, buf, n + 1)
-        cls = ctypes.create_unicode_buffer(256)
-        user32.GetClassNameW(hwnd, cls, 256)
-        rc, crc, pt = wintypes.RECT(), wintypes.RECT(), wintypes.POINT(0, 0)
-        user32.GetWindowRect(hwnd, ctypes.byref(rc))
-        user32.GetClientRect(hwnd, ctypes.byref(crc))
-        user32.ClientToScreen(hwnd, ctypes.byref(pt))
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        # an exception escaping a ctypes callback makes it return 0, which silently STOPS the
+        # enumeration: never let one odd window hide the rest
         try:
-            exe = psutil.Process(pid.value).name()
-        except Exception:
-            exe = None
-        out.append(WindowRecord(
-            str(int(hwnd)), buf.value, exe, pid.value, cls.value,
-            Rect(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top),
-            Rect(pt.x, pt.y, crc.right - crc.left, crc.bottom - crc.top), iconic, visible, int(hwnd) == fg))
+            rec = _record_win32(u, hwnd, fg, psutil)
+            if rec is not None:
+                out.append(rec)
+        except Exception as e:
+            errors.append(f"{type(e).__name__}: {e}")
         return True
 
-    user32.EnumWindows(proto(cb), 0)
+    callback = u.WNDENUMPROC(cb)  # keep a reference for the duration of the call
+    u.EnumWindows(callback, 0)
+    if errors and not out:
+        raise OSError(f"window enumeration failed: {errors[0]}")
     return out
+
+
+def child_windows_win32(handle: str) -> list[dict]:  # pragma: no cover - Windows only
+    """Child windows of a top-level window (an emulator usually renders the game in one)."""
+    import ctypes
+    from ctypes import wintypes
+
+    u = _user32()
+    out: list[dict] = []
+
+    def cb(hwnd, _):
+        try:
+            cls = ctypes.create_unicode_buffer(256)
+            u.GetClassNameW(hwnd, cls, 256)
+            n = u.GetWindowTextLengthW(hwnd)
+            buf = ctypes.create_unicode_buffer(max(1, n + 1))
+            if n > 0:
+                u.GetWindowTextW(hwnd, buf, n + 1)
+            rc = wintypes.RECT()
+            u.GetWindowRect(hwnd, ctypes.byref(rc))
+            out.append({"handle": str(int(hwnd)), "class": cls.value, "title": buf.value,
+                        "visible": bool(u.IsWindowVisible(hwnd)),
+                        "rect": [rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top]})
+        except Exception:
+            pass
+        return True
+
+    callback = u.WNDENUMPROC(cb)
+    u.EnumChildWindows(wintypes.HWND(int(handle)), callback, 0)
+    return out
+
+
+def top_window_at_win32(x: int, y: int) -> Optional[str]:  # pragma: no cover - Windows only
+    """Top-level window that is on top at desktop pixel (x, y)."""
+    from ctypes import wintypes
+
+    u = _user32()
+    hwnd = u.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+    root = u.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+    return str(int(root)) if root else None
 
 
 def _list_xdotool() -> list[WindowRecord]:

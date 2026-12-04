@@ -20,7 +20,7 @@ import numpy as np
 
 from ..vision.geometry import Rect
 from ..vision.screen_capture import CaptureError, Frame
-from .windows_enum import WindowRecord, list_windows
+from .windows_enum import WindowRecord, list_windows, top_window_at_win32  # noqa: F401
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config" / "original_game.json"
 EXECUTION_BLOCKED_REASON = ("Input to the original Clash Royale is not supported: Supercell's Terms of Service "
@@ -78,6 +78,8 @@ class OriginalGameFinder:
                 continue  # never the training simulator or RoyaleVoice's own window
             if self.own_pid is not None and w.pid == self.own_pid:
                 continue
+            if w.extra.get("cloaked"):
+                continue  # on another virtual desktop / not actually on screen
             if t in titles:  # exact title (case-insensitive) only: "Clash Royale Wiki - Browser" doesn't match
                 out.append(w)
         return out
@@ -108,16 +110,6 @@ def covered_points(rect: Rect, handle: str, top_window_at: Callable[[int, int], 
     pts = [(rect.x + rect.w * fx, rect.y + rect.h * fy) for fx, fy in
            ((0.5, 0.5), (0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8), (0.5, 0.92))]
     return [(int(x), int(y)) for x, y in pts if str(top_window_at(int(x), int(y))) != str(handle)]
-
-
-def top_window_at_win32(x: int, y: int) -> Optional[str]:  # pragma: no cover - Windows only
-    import ctypes
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    hwnd = user32.WindowFromPoint(wintypes.POINT(x, y))
-    root = user32.GetAncestor(hwnd, 2) if hwnd else 0  # GA_ROOT
-    return str(int(root)) if root else None
 
 
 class FrozenDetector:

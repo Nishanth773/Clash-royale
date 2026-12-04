@@ -27,8 +27,36 @@ the user's Windows PC.
 - target switching rebuilds services, execution is never carried over, and no threads leak;
 - the `royalevoice/targets/` package imports no input API.
 
-Regression: **345 passed, 2 skipped** on Python 3.13 and 3.11 (`xvfb-run`). The 2 skips are the
+Regression: **349 passed, 2 skipped** on Python 3.13 and 3.11 (`xvfb-run`). The 2 skips are the
 real speech-model tests.
 
 The app was launched with `--target original` and no game running: exit 0, header "not running",
 and a reason shown in the preview (`docs/screenshots/phase5/hud_original_target_no_game.png`).
+
+## Stage A Windows readiness audit (code inspection, 2026-12-04)
+
+This section separates what was **read** from what was **run**. No Windows code was executed:
+the build environment is Linux, and running the Windows Python build under Wine was refused
+by the environment's permission policy. Nothing here shows that capture works on Windows.
+
+Found by code inspection and fixed:
+
+1. The Win32 ctypes calls had no `argtypes`/`restype`, so 64-bit window handles could be
+   truncated and `WindowFromPoint` got the wrong argument layout. All calls are now declared.
+2. An exception inside the `EnumWindows` callback would silently stop enumeration (ctypes
+   returns 0). The callback now catches errors per window and records them.
+3. Cloaked windows (other virtual desktops, suspended UWP apps) counted as visible. They are now
+   marked `cloaked` and skipped by the game finder.
+4. The probe used its own window selection, not the app's. It now uses `OriginalGameFinder`,
+   so its result is what the app would pick.
+5. The probe had no frozen, covered or off-screen checks, and its foreground check always saw
+   the terminal. Added these checks and `--delay`.
+6. Frames from an earlier run were mixed with new ones. They are now deleted at the start.
+7. `top_window_at_win32` existed twice. It now lives only in `windows_enum.py`.
+
+Run on Linux (fake window lists, synthetic X11 windows): `tests/test_phase5_probe.py` (4):
+no game window (exit 1, `not_running`), minimised game not captured, client-area-only capture of
+a black 320 x 480 window flagged `looks_black`, and the probe contains no input calls.
+
+Not run anywhere: `_list_win32`, `_cloaked`, `child_windows_win32`, `top_window_at_win32`,
+the DPI-awareness call and the registry scan. These need the user's PC.

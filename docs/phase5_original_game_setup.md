@@ -14,15 +14,29 @@ keyboard or mouse input to it.
 
 ## 1. Find out how the game runs on your PC (Stage A, read-only)
 
-1. `git pull` and `pip install -r requirements.txt`.
-2. Start Clash Royale the way you normally do and wait for the home screen.
-3. `python scripts\phase5_probe.py`
-4. Send `phase5_probe\probe.json` and `phase5_probe\frame_000.png`.
+Run these in PowerShell **from the repository folder** (the probe writes `phase5_probe\` there):
 
-The probe lists windows (title, process, size, minimised or foreground), checks a few install
-folders and the installed-programs list for Google Play Games and common emulators, and saves a
-screenshot of the game window. If the screenshot is black, the game host blocks screen capture.
-The probe says so (`looks_black`).
+1. `git pull` and `pip install -r requirements.txt`.
+2. Start Clash Royale the way you normally do and wait for the home screen. Do not minimise it.
+3. `python scripts\phase5_probe.py --delay 5`, then click the game window within 5 seconds, so
+   that the foreground check sees the game rather than PowerShell.
+4. Send `phase5_probe\probe.json`, `phase5_probe\frame_000.png` and the console output.
+
+Exit code 0 means the app's own finder picked one game window and captured it. Exit code 1 means
+it did not (`app_selection.status` says why: `not_running`, `ambiguous`, `minimised` or
+`too_small`). The probe never sends input to any window.
+
+If the host's window is not titled exactly "Clash Royale" (for example an emulator's own title),
+the finder reports `not_running`. `hint_matches` in `probe.json` then lists likely host windows
+with their `handle`. Run `python scripts\phase5_probe.py --delay 5 --window <handle>` to capture
+that window anyway, and send both runs.
+
+`probe.json` holds: every visible window (title, process, pid, class, window and client
+rectangles, minimised, foreground, cloaked), the app's selection, the host's child windows, which
+points of the game are covered by other windows, whether it is partly off screen, install
+folders found, and for the capture: size, brightness, `looks_black`, `looks_uniform`, grab
+times, and `frames_identical_over_1s` (frozen check). Earlier `frame_*.png` files are deleted
+at the start of each run.
 
 ## 2. Watch the game in the app
 
