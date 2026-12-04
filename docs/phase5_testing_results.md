@@ -104,3 +104,23 @@ Seen in the frame, to handle in Stage B (calibration), not now:
   game viewport inside the client area.
 - The bottom strip shows the Windows taskbar: the game window extends behind the taskbar, so
   that part of the game was covered. The window should sit fully above the taskbar.
+
+## Stage B, first frame set (2026-12-04, 40 frames, every 3 s; kept off the repo)
+
+Probe: `ok`, window 470x738 at (146,198), client 466x734, nothing covering it at the start,
+not off screen, grab 27-50 ms, `errors: []`.
+
+What the 40 frames show (viewed as contact sheets):
+
+- 0-2 victory screen, 3 and 23 loading screens, 4-11 chest opening, 12-14 and 18-22 menus
+  and card upgrade, 17 blank.
+- 15-16: another app's pop-up (an antivirus notice) on top of the game. The probe's covered
+  check runs only at the start, so it did not flag this.
+- Only **24-27** show a battle with the card hand and elixir bar. 28-39 are the King's tutorial
+  overlay ("Spells like Fireball deal direct damage!") covering the lower half.
+- The client area contains Google Play Games' title bar (about 36 px) and left toolbar (about
+  66 px); the game picture is about 400 x 698 px inside it.
+
+Verdict: enough to confirm the layout, **not enough to calibrate**: 4 usable battle frames at a
+small window size. A second recording is needed: a battle past the tutorial, a taller window,
+and frames taken only while the battle runs.
