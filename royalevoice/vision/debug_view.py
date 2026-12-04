@@ -128,4 +128,7 @@ def run_debug(source, snapshot: Optional[str] = None, frames: int = 0, fps: floa
         cap.source.close()
         if not snapshot:
             cv2.destroyAllWindows()
+    if snapshot and out_img is not None:  # source ran out before --frames was reached
+        cv2.imwrite(snapshot, out_img)
+        print(f"wrote {snapshot}")
     return 0

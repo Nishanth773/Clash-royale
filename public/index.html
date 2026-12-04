@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoyaleVoice AI</title>
+<meta name="description" content="Offline voice commands, computer vision and a project-owned training simulator. A desktop Python app.">
+<style>
+  :root { --bg:#14161c; --panel:#1d2029; --text:#e8e9ee; --muted:#a3a7b5; --accent:#7cc4ff; --ok:#6fd08c; --line:#2c3040; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:48px 20px 64px; }
+  h1 { font-size:2.2rem; margin:0 0 8px; }
+  h2 { font-size:1.3rem; margin:40px 0 12px; }
+  p { margin:0 0 12px; }
+  .lead { color:var(--muted); font-size:1.1rem; }
+  .note { border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:14px 16px; color:var(--muted); font-size:.95rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h3 { margin:0 0 6px; font-size:1rem; }
+  .card p { color:var(--muted); font-size:.95rem; margin:0; }
+  .tag { display:inline-block; font-size:.75rem; color:var(--ok); border:1px solid var(--ok); border-radius:99px; padding:1px 8px; margin-bottom:8px; }
+  figure { margin:0; }
+  figure img { width:100%; height:auto; border-radius:8px; border:1px solid var(--line); display:block; }
+  figcaption { color:var(--muted); font-size:.85rem; margin-top:6px; }
+  .shots { display:grid; grid-template-columns:3fr 5fr; gap:14px; align-items:start; }
+  pre { background:#0d0f14; border:1px solid var(--line); border-radius:8px; padding:14px; overflow-x:auto; font-size:.88rem; line-height:1.5; }
+  code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+  a { color:var(--accent); }
+  footer { margin-top:48px; color:var(--muted); font-size:.85rem; }
+  @media (max-width:640px) { .shots { grid-template-columns:1fr; } h1 { font-size:1.8rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>RoyaleVoice AI</h1>
+  <p class="lead">Speak a command like “Knight left bridge, then Fireball the right bridge”. The app understands it offline,
+  reads the game screen with computer vision, checks the move is possible, and (only if you turn it on) plays it in its own training simulator.</p>
+
+  <p class="note">This page describes a <strong>desktop Python application</strong>. It needs your microphone, your screen and your mouse,
+  so it runs on your PC, not in the browser. The training simulator is the project’s own practice arena with art drawn from code.
+  It is <strong>not Clash Royale</strong>, uses no Clash Royale assets, and is not affiliated with Supercell.</p>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><span class="tag">Phase 1</span><h3>Voice and intent</h3>
+      <p>Offline speech recognition (Whisper or Vosk), voice detection, 47-card vocabulary with aliases, several commands per sentence,
+      corrections, stop, pause, resume and cancel, and validated JSON output.</p></div>
+    <div class="card"><span class="tag">Phase 2</span><h3>Simulator and vision</h3>
+      <p>A Pygame training arena, screen capture, and OpenCV recognition of the four cards, elixir, towers, river and bridges.
+      Commands are checked against what is on screen.</p></div>
+    <div class="card"><span class="tag">Phase 3</span><h3>Execution in the simulator</h3>
+      <p>Off by default. Validated cards are played with the mouse, only in the window titled “RoyaleVoice Training Simulator”,
+      and confirmed by vision. Say “stop” at any time.</p></div>
+  </div>
+
+  <h2>Screens</h2>
+  <div class="shots">
+    <figure><img src="simulator.png" alt="Training simulator: arena with river, two bridges, six towers, four cards and an elixir bar" width="540" height="960">
+      <figcaption>The training simulator.</figcaption></figure>
+    <figure><img src="vision-debug.png" alt="Vision debug view: detected arena, towers, bridges, positions, the four recognised cards and elixir, with latency" width="900" height="960">
+      <figcaption>What the vision pipeline sees: cards, elixir, arena positions, and about 20 ms per frame.</figcaption></figure>
+  </div>
+
+  <h2>Run it on your PC</h2>
+  <p>Windows 10/11 with Python 3.11:</p>
+<pre><code>git clone https://github.com/Nishanth773/Clash-royale.git
+cd Clash-royale
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m pytest -q
+
+python -m royalevoice simulator                  # terminal 1
+python -m royalevoice run                        # terminal 2: recommendations only
+python -m royalevoice run --execute --voice      # play cards in the simulator by voice</code></pre>
+  <p>Full instructions and test results are in the <a href="https://github.com/Nishanth773/Clash-royale#readme">README</a>
+  and the <a href="https://github.com/Nishanth773/Clash-royale/tree/main/docs">docs</a>.</p>
+
+  <footer>RoyaleVoice AI. A training project. Not affiliated with or endorsed by Supercell.</footer>
+</main>
+</body>
+</html>
