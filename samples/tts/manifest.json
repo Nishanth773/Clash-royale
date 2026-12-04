@@ -1,0 +1,148 @@
+{
+  "note": "synthetic espeak-ng speech, not a human voice",
+  "clips": [
+    {
+      "file": "tts_00.wav",
+      "text": "Drop Valkyrie in the middle, then Fireball the right bridge",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Valkyrie",
+          "position": "center"
+        },
+        {
+          "action": "deploy",
+          "card": "Fireball",
+          "position": "right_bridge"
+        }
+      ]
+    },
+    {
+      "file": "tts_01.wav",
+      "text": "Hog Rider left bridge",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Hog Rider",
+          "position": "left_bridge"
+        }
+      ]
+    },
+    {
+      "file": "tts_02.wav",
+      "text": "Skeleton Army in the middle",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Skeleton Army",
+          "position": "center"
+        }
+      ]
+    },
+    {
+      "file": "tts_03.wav",
+      "text": "Musketeer behind the king tower",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Musketeer",
+          "position": "back_center"
+        }
+      ]
+    },
+    {
+      "file": "tts_04.wav",
+      "text": "Mini Pekka right bridge",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Mini P.E.K.K.A",
+          "position": "right_bridge"
+        }
+      ]
+    },
+    {
+      "file": "tts_05.wav",
+      "text": "Log the left bridge",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "The Log",
+          "position": "left_bridge"
+        }
+      ]
+    },
+    {
+      "file": "tts_06.wav",
+      "text": "Knight in the middle",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Knight",
+          "position": "center"
+        }
+      ]
+    },
+    {
+      "file": "tts_07.wav",
+      "text": "Wizard left tower",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Wizard",
+          "position": "left_tower"
+        }
+      ]
+    },
+    {
+      "file": "tts_08.wav",
+      "text": "Arrows on their right tower",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Arrows",
+          "position": "enemy_right_tower"
+        }
+      ]
+    },
+    {
+      "file": "tts_09.wav",
+      "text": "Goblin Barrel on the enemy left tower",
+      "expected": [
+        {
+          "action": "deploy",
+          "card": "Goblin Barrel",
+          "position": "enemy_left_tower"
+        }
+      ]
+    },
+    {
+      "file": "tts_10.wav",
+      "text": "Pause",
+      "expected": [
+        {
+          "action": "pause"
+        }
+      ]
+    },
+    {
+      "file": "tts_11.wav",
+      "text": "Resume",
+      "expected": [
+        {
+          "action": "resume"
+        }
+      ]
+    },
+    {
+      "file": "tts_12.wav",
+      "text": "Cancel everything",
+      "expected": [
+        {
+          "action": "cancel",
+          "scope": "all"
+        }
+      ]
+    }
+  ]
+}

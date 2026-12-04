@@ -1,0 +1,26 @@
+{
+  "_comment": "Named arena positions from the player's point of view. side: own | bridge | enemy. Troops without deploy_anywhere may only use own/bridge positions. Coordinates are resolved in a later phase (vision/arena mapping), not here.",
+  "positions": [
+    {"name": "center", "side": "own", "synonyms": ["middle", "center", "centre", "mid", "the middle", "middle of the arena", "in front of king tower", "in front of the king tower", "in front of my king"]},
+    {"name": "left_bridge", "side": "bridge", "synonyms": ["left bridge", "bridge left", "left side bridge", "left side of the bridge", "left lane", "left", "left side"]},
+    {"name": "right_bridge", "side": "bridge", "synonyms": ["right bridge", "bridge right", "right side bridge", "right side of the bridge", "right lane", "right", "right side"]},
+    {"name": "back_center", "side": "own", "synonyms": ["back", "back center", "back centre", "behind king tower", "behind the king tower", "behind king", "behind the king", "behind my king", "back middle"]},
+    {"name": "back_left", "side": "own", "synonyms": ["back left", "left corner", "back left corner", "left back"]},
+    {"name": "back_right", "side": "own", "synonyms": ["back right", "right corner", "back right corner", "right back"]},
+    {"name": "left_tower", "side": "own", "synonyms": ["left tower", "my left tower", "left princess tower", "my left princess tower", "in front of left tower", "in front of my left tower", "defend left"]},
+    {"name": "right_tower", "side": "own", "synonyms": ["right tower", "my right tower", "right princess tower", "my right princess tower", "in front of right tower", "in front of my right tower", "defend right"]},
+    {"name": "enemy_left_tower", "side": "enemy", "synonyms": ["enemy left tower", "their left tower", "opponent left tower", "opponents left tower", "left enemy tower", "enemy left princess tower", "their left princess tower", "enemy tower left"]},
+    {"name": "enemy_right_tower", "side": "enemy", "synonyms": ["enemy right tower", "their right tower", "opponent right tower", "opponents right tower", "right enemy tower", "enemy right princess tower", "their right princess tower", "enemy tower right"]},
+    {"name": "enemy_king_tower", "side": "enemy", "synonyms": ["enemy king tower", "king tower", "their king tower", "enemy king", "their king", "opponent king tower", "opponents king tower"]}
+  ],
+  "ambiguous": {
+    "_comment": "Phrases that name a place but not which one. The parser reports them as ambiguous with these candidates.",
+    "bridge": ["left_bridge", "right_bridge"],
+    "the bridge": ["left_bridge", "right_bridge"],
+    "tower": ["left_tower", "right_tower"],
+    "enemy tower": ["enemy_left_tower", "enemy_right_tower"],
+    "their tower": ["enemy_left_tower", "enemy_right_tower"],
+    "princess tower": ["left_tower", "right_tower"],
+    "corner": ["back_left", "back_right"]
+  }
+}
