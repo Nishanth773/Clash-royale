@@ -75,3 +75,17 @@ Executed by the user, results read from their screenshots:
   "Clash Royale AI Controller - Google Chrome" still never match. The executor still refuses
   any such window (tested).
 - Not yet shown: capture of the game's pixels (needs a run with the window restored).
+
+## Stage A, second run on the user's PC (2026-12-04, after the title fix)
+
+From the user's screenshot of the probe output:
+
+- `app_selection.status: ok`: "Connected to 'Clash Royale - SilkenVariant11' (Google Play Games for PC)".
+- Capture: `looks_black: false`, `looks_uniform: false`, mean brightness 104.1, std 70.7, so the
+  host does **not** block screen capture.
+- Grab times 83.2, 38.9 and 31.5 ms; `frames_identical_over_1s: false` (the picture is live).
+- `errors: []`.
+- Still to confirm: `frame_000.png` shows the game itself and not a window covering it.
+
+Stage A verdict: **window detection and client-area capture work on real Windows 11 with
+Google Play Games**, pending a look at the saved frame.
