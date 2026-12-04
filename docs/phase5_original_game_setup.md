@@ -8,7 +8,8 @@ whether a command is valid (card in hand, enough elixir, position on the arena).
 play remains available in the RoyaleVoice Training Simulator.
 
 What the app does with the game: it lists desktop windows, finds the one titled exactly
-"Clash Royale", and copies that window's pixels from the screen (the same as a screenshot).
+"Clash Royale" (or "Clash Royale - <profile name>" when the window belongs to Google Play Games'
+`crosvm.exe`, as seen on a real Windows 11 PC), and copies that window's pixels from the screen (the same as a screenshot).
 It does not touch the game's process, memory, files or network traffic, and it sends no
 keyboard or mouse input to it.
 
@@ -36,7 +37,9 @@ rectangles, minimised, foreground, cloaked), the app's selection, the host's chi
 points of the game are covered by other windows, whether it is partly off screen, install
 folders found, and for the capture: size, brightness, `looks_black`, `looks_uniform`, grab
 times, and `frames_identical_over_1s` (frozen check). Earlier `frame_*.png` files are deleted
-at the start of each run.
+at the start of each run. `probe.json` contains the titles of **all** your open windows, which
+can include e-mail subjects or names: check it before sharing it anywhere public (the
+repository's `.gitignore` already excludes `phase5_probe/`).
 
 ## 2. Watch the game in the app
 

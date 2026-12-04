@@ -67,6 +67,15 @@ class OriginalGameFinder:
                 return h
         return next((h for h in self.cfg["hosts"] if h["name"] == "any"), None)
 
+    def _suffix_ok(self, w: WindowRecord, t: str, titles: list[str]) -> bool:
+        """'Clash Royale - <instance>' is accepted ONLY from a known host process that adds such a
+        suffix (Google Play Games titles its window 'Clash Royale - <profile name>'). A browser tab
+        such as 'Clash Royale AI Controller - Google Chrome' never matches."""
+        host = self._host_for(w)
+        if not host or host["name"] == "any" or not host.get("title_suffix_allowed"):
+            return False
+        return any(t.startswith(x + " - ") and len(t) > len(x) + 3 for x in titles)
+
     def candidates(self, windows: Optional[list[WindowRecord]] = None) -> list[WindowRecord]:
         wins = self.lister() if windows is None else windows
         titles = [t.lower() for t in self.cfg["game_titles"]]
@@ -81,6 +90,8 @@ class OriginalGameFinder:
             if w.extra.get("cloaked"):
                 continue  # on another virtual desktop / not actually on screen
             if t in titles:  # exact title (case-insensitive) only: "Clash Royale Wiki - Browser" doesn't match
+                out.append(w)
+            elif self._suffix_ok(w, t, titles):
                 out.append(w)
         return out
 

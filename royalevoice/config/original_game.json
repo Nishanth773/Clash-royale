@@ -2,7 +2,7 @@
   "_comment": "Phase 5: how to recognise the window of the ORIGINAL Clash Royale on this PC. Read-only use: window lookup and screen capture. These host profiles are starting guesses and are NOT verified until Stage A (scripts/phase5_probe.py) runs on the user's PC; the matching profile is then marked verified.",
   "game_titles": ["Clash Royale"],
   "hosts": [
-    {"name": "google_play_games", "label": "Google Play Games for PC", "exe": ["crosvm.exe", "service.exe", "googleplaygames.exe"], "verified": false},
+    {"name": "google_play_games", "label": "Google Play Games for PC", "exe": ["crosvm.exe"], "title_suffix_allowed": true, "verified": false, "window_title_seen": true, "_seen": "2026-12-04 user PC, Windows 11: crosvm.exe window titled 'Clash Royale - SilkenVariant11'"},
     {"name": "bluestacks", "label": "BlueStacks (Android emulator)", "exe": ["hd-player.exe"], "verified": false},
     {"name": "ldplayer", "label": "LDPlayer (Android emulator)", "exe": ["dnplayer.exe", "ldplayer.exe"], "verified": false},
     {"name": "mumu", "label": "MuMu Player (Android emulator)", "exe": ["mumuplayer.exe", "nemuplayer.exe"], "verified": false},

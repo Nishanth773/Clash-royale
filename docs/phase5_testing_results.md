@@ -60,3 +60,18 @@ a black 320 x 480 window flagged `looks_black`, and the probe contains no input 
 
 Not run anywhere: `_list_win32`, `_cloaked`, `child_windows_win32`, `top_window_at_win32`,
 the DPI-awareness call and the registry scan. These need the user's PC.
+
+## Stage A, first run on the user's PC (2026-12-04, Windows 11 build 26300, Google Play Games)
+
+Executed by the user, results read from their screenshots:
+
+- `scripts/phase5_probe.py --delay 5` ran without errors (`errors: []`) and listed 21 windows:
+  the Win32 enumeration code path works on real Windows.
+- The game window is titled **"Clash Royale - SilkenVariant11"**, process **crosvm.exe**. The
+  exact-title finder therefore returned `not_running`. It was also minimised during the run
+  (client -32000,-32000, 195x30), so no frame was captured.
+- Fix: titles of the form "Clash Royale - <suffix>" are accepted only from a host whose profile
+  allows it (Google Play Games, crosvm.exe). Browser tabs such as
+  "Clash Royale AI Controller - Google Chrome" still never match. The executor still refuses
+  any such window (tested).
+- Not yet shown: capture of the game's pixels (needs a run with the window restored).

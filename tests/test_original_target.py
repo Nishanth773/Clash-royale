@@ -64,6 +64,30 @@ def test_unusable_windows_are_reported_with_a_reason(wins, status):
     assert sel.status == status and not sel.ok and sel.message
 
 
+def test_google_play_games_title_with_profile_suffix():
+    # seen on the user's Windows 11 PC (Stage A, 2026-12-04): crosvm.exe "Clash Royale - SilkenVariant11"
+    wins = [win("Clash Royale AI Controller - Google Chrome", "1", "chrome.exe"),
+            win("ClashRoyaleVoice - Claude Code - Google Chrome", "2", "chrome.exe"),
+            win("Clash Royale - SilkenVariant11", "265142", "crosvm.exe")]
+    sel = OriginalGameFinder(lister=lambda: wins).select()
+    assert sel.ok and sel.window.handle == "265142" and sel.host["name"] == "google_play_games"
+
+
+@pytest.mark.parametrize("title,exe", [
+    ("Clash Royale - Google Chrome", "chrome.exe"),       # a browser tab, even with the same shape
+    ("Clash Royale - something", "something.exe"),        # unknown host: exact title only
+    ("Clash Royale - ", "crosvm.exe"),                    # empty suffix
+    ("Clash Royale Wiki - x", "crosvm.exe"),
+])
+def test_suffixed_titles_only_from_known_hosts(title, exe):
+    assert OriginalGameFinder(lister=lambda: [win(title, exe=exe)]).select().status == "not_running"
+
+
+def test_minimised_google_play_games_window_is_reported():
+    sel = OriginalGameFinder(lister=lambda: [win("Clash Royale - SilkenVariant11", minimised=True)]).select()
+    assert sel.status == "minimised"
+
+
 def test_unknown_host_still_matches_by_exact_title():
     sel = OriginalGameFinder(lister=lambda: [win("Clash Royale", exe="something.exe")]).select()
     assert sel.ok and sel.host["name"] == "any"
@@ -183,6 +207,10 @@ def test_original_target_is_recommendation_only(original_app):
 
 def test_adapter_refuses_the_original_game_window():
     backend = FakeBackend([WindowInfo("10", "Clash Royale", Rect(0, 0, 600, 1000))])
+    with pytest.raises(WindowSafetyError):
+        SimulatorAdapter(backend).identify()
+    assert backend.presses == []
+    backend = FakeBackend([WindowInfo("11", "Clash Royale - SilkenVariant11", Rect(0, 0, 600, 1000))])
     with pytest.raises(WindowSafetyError):
         SimulatorAdapter(backend).identify()
     assert backend.presses == []
