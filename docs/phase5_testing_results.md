@@ -89,3 +89,18 @@ From the user's screenshot of the probe output:
 
 Stage A verdict: **window detection and client-area capture work on real Windows 11 with
 Google Play Games**, pending a look at the saved frame.
+
+## Stage A, saved frame checked (2026-12-04)
+
+`frame_000.png` (user's screenshot of it) shows the real game: a Training battle against "Trainer
+Earl" with the King's tutorial bubble "Play CARDS to defend your TOWERS!". **Stage A passes**:
+the app finds the Google Play Games window and captures live game pixels on Windows 11.
+
+Seen in the frame, to handle in Stage B (calibration), not now:
+
+- The capture also contains Google Play Games' own title bar ("Clash Royale - SilkenVariant11"
+  with minimise/maximise/close) and its left toolbar. Google Play Games draws these inside the
+  window's client area, so "client area" is larger than the game picture. Stage B must find the
+  game viewport inside the client area.
+- The bottom strip shows the Windows taskbar: the game window extends behind the taskbar, so
+  that part of the game was covered. The window should sit fully above the taskbar.
