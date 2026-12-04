@@ -1,0 +1,237 @@
+# Phase 4 report: desktop app and full system integration
+
+Status: **implemented and tested on Linux (X11)**. Two acceptance items can't be verified in
+this build environment: a real microphone with a real Whisper model, and Windows. They are
+listed under "Not verified" below. Phase 5 has not been started.
+
+## 1. Summary
+
+`python -m royalevoice hud` opens one desktop window (PySide6 / Qt). It runs the existing
+Phase 1 voice engine, Phase 2 vision and Phase 3 executor together and shows, live:
+
+- the captured simulator frames with the detected arena, river, bridges, towers, card slots
+  and positions drawn on top;
+- the four cards as vision reads them, each cropped from the live frame;
+- elixir;
+- arena mapping;
+- the latest command moving through its lifecycle;
+- a command history;
+- measured performance.
+
+Voice and typed commands follow the same path as in Phase 3. STOP, Pause, Resume and Cancel
+are buttons as well as voice commands. Execution stays off until you switch it on, and the
+app asks before switching it on.
+
+## 2. Reused architecture (nothing re-implemented)
+
+| Phase | Reused as is |
+|---|---|
+| 1 | `VoiceEngine` (sources, high-pass filter, VAD, recogniser, parser, validator), `create_recognizer`, `MicrophoneSource`, `list_input_devices`, `Settings` load and save, `build_pipeline` |
+| 2 | `VisionPipeline`, `VisionService`, `ScreenCapture(MSSSource)`, `GameStateStore` and `GameState`, `Calibration`, `GameStateValidator` and `Thresholds`, card catalogue |
+| 3 | `Runtime` (Mode A recommend, Mode B execute), `ActionExecutor` (queue, stop/cancel/pause/resume, duplicate guard), `SimulatorAdapter` (exact title, inside, uncovered, foreground and cursor checks), `VisualConfirmer`, `ExecutionLogger`, `ExecutionConfig.enforce_limits` |
+
+## 3. New architecture and flow
+
+```
+hud/app.py ─> AppController (plain Python, no Qt) ─> MainWindow (Qt, GUI thread only)
+
+AppController.start():
+  GameStateStore (one) ─ listener ─> Metrics
+  HudPipeline (VisionPipeline + keeps the last frame for the preview)
+  VisionService(ScreenCapture(MSSSource))          threads rv-vision / capture
+  Runtime(build_pipeline, store, vision, ExecutionConfig, echo=_on_record)
+      └ one ActionExecutor when execution is on   thread rv-executor
+  optional: open the simulator, start vision, start listening
+
+Voice:  Start listening ─> rv-hud-voice-start loads the recogniser ─> VoiceEngine
+        ─> Runtime.attach_voice ─> on_voice_result ─> same path as typed text
+Typed:  text box ─> rv-hud-text ─> Runtime.handle_text
+Both:   Phase 1 parse/validate ─> commands_from_phase1 ─> executor.submit
+        ─> plan with GameStateValidator ─> per action: fresh state, re-validate, window checks,
+           2 clicks ─> VisualConfirmer ─> log record
+Records ─> echo ─> CommandHistory.feed + Metrics.on_record (thread-safe)
+MainWindow QTimer (10 Hz default) pulls snapshots; buttons call controller ─> executor.
+```
+
+The command lifecycle is built only from the executor's own log records:
+
+1. `phrase`: received, interpreted, Phase 1 verdict.
+2. `planned` or `rejected`: GameState checked, validated.
+3. `executing`: written immediately before the first click.
+4. `action`: the result plus the vision confirmation.
+
+**Completed** is set only when `result == "executed"` and `confirmation == "confirmed"`. A
+click that vision does not confirm shows as **Failed**. The other statuses are Pending,
+Valid (recommendation mode), Rejected, Executing and Cancelled.
+
+## 4. Files created
+
+- `royalevoice/hud/__init__.py`
+- `royalevoice/hud/app.py`: entry point. Options are `--execute` and `--open-simulator`, plus `--screenshot` and `--seconds` for testing.
+- `royalevoice/hud/controller.py`: AppController, HudPreferences and HudPipeline. Covers startup and shutdown order, the single voice session, mode switching and saving settings.
+- `royalevoice/hud/history.py`: CommandHistory, PhraseEntry and CommandEntry. Builds each command's lifecycle from the log records.
+- `royalevoice/hud/metrics.py`: performance numbers from real timestamps. A value that hasn't been measured is None.
+- `royalevoice/hud/preview.py`: live frame plus the GameState overlay.
+- `royalevoice/hud/theme.py`: colours and the Qt stylesheet.
+- `royalevoice/hud/window.py`: the dashboard (sections A to I) and the Settings page.
+- `tests/test_hud_controller.py`: 20 tests, no Qt.
+- `tests/test_hud_ui.py`: 7 tests on the real window, using offscreen Qt or Xvfb.
+- `tests/test_live_hud.py`: 1 live test with the real simulator window, real capture and real mouse input.
+- `docs/phase4_implementation_plan.md`
+- `docs/PHASE4_REPORT.md`
+- `docs/perf/phase4_live_hud.json`
+- `docs/screenshots/*.png`
+
+## 5. Files modified
+
+- `royalevoice/execution/runtime.py` (additive only):
+  - `set_execution(on)` creates or removes the one executor under a lock.
+  - `detach_voice()` and a per-session voice watchdog.
+  - The `phrase` record gains the transcript (text, confidence, recogniser), mode, and each command's confidence and reasons.
+  - `validation_ms` is added to `submitted` and `recommendation`.
+  - `handle_report` takes the lock.
+- `royalevoice/execution/executor.py`: logs an `executing` record just before `adapter.play`. No check was changed.
+- `royalevoice/execution/simulator_adapter.py`: **bug fix found by the live HUD test.** Each
+  click's time `t` was taken *after* the press returned. With xdotool, the simulator can
+  handle the click, and a frame can be captured, before the press returns. In about 1 run in
+  6, vision saw the card leave in a frame stamped a few ms *before* `t_place`. The play was
+  then reported `confirmation_timeout` although it had happened. `t` is now taken just
+  before the press is sent, and `t_done` after it. Confirmation still needs a change in the
+  played slot, away from the played card, held for 2 frames, captured after the click was
+  sent. Nothing about it was loosened.
+- `royalevoice/execution/confirmation.py`: a timeout's evidence now includes the tracker's
+  recent changes (diagnostics only).
+- `royalevoice/cli.py`: adds the `hud` subcommand.
+- `pyproject.toml`: adds the PySide6 dependency and the `royalevoice-hud` gui-script; version 0.4.0.
+- `requirements.txt`: adds PySide6.
+- `royalevoice/__init__.py`: version 0.4.0.
+- `README.md`: Phase 4 section.
+- `docs/ARCHITECTURE.md`: Phase 4 section.
+- `CLAUDE.md`: Phase 4 rules.
+- `.gitignore`: keeps `docs/screenshots/`.
+
+## 6. Dependencies added
+
+One: **PySide6 >= 6.6** (tested with 6.12.1). On Linux, Qt needs the usual X11 and EGL system
+libraries: libegl1, libxkbcommon-x11-0 and libxcb-cursor0. Windows wheels bundle everything.
+
+## 7. Framework
+
+PySide6 (Qt 6), LGPL. Reasons:
+
+- native widgets on Windows;
+- a real event loop with QTimer;
+- threads stay out of the UI (workers never touch widgets);
+- offscreen rendering, so the UI can be tested without a display.
+
+## 8. Features completed (each one exercised by a test)
+
+- **A. Header**: app status, simulator connection, microphone status, Execution switch (with confirmation), Settings.
+- **B. Voice**: Start and Stop listening (one session only), last phrase heard, parse, card, position, confidence, and a typed-command box.
+- **C. Live preview**: real captured frames with the overlay, frame number and age.
+- **D. Cards**: four slots with a real crop, name, slot, confidence, cost, availability and dimmed state. A slot vision can't read shows **Unknown**.
+- **E. Elixir**: value, confidence, bar and digit readings, and what you can afford now.
+- **F. Arena and positions**: from vision.
+- **G. Lifecycle**: Received → Interpreted → GameState checked → Validated → Execution started → Completed, Rejected, Failed or Cancelled. Also a pending count and the STOP, Pause, Resume and Cancel pending buttons.
+- **H. History**: one row per phrase (time, text, voice or typed), then one row per command (action and card, position, validation, result). Tooltips give the reason.
+- **I. Performance**: measured values only, otherwise N/A.
+- **Settings**:
+  - Microphone, recogniser, Whisper model, Vosk folder, VAD pause and minimum speech confidence. These are Phase 1 Settings.
+  - Execution thresholds, which can only be made stricter than Phase 2's.
+  - Vision configuration (read only).
+  - Simulator window check and open.
+  - Startup options and capture and refresh rates.
+- **Startup and shutdown order**: the shutdown report lists its steps and any thread left alive. It has always been empty in the tests.
+
+## 9. Features not completed or not verified
+
+- **Real microphone and real Whisper or Vosk model: not run.** The build environment has no
+  audio device, and model downloads are blocked. The voice path is tested with the real
+  `VoiceEngine` (real VAD, parser and validator) on synthetic audio, with a *scripted
+  recogniser* standing in for Whisper. That is why the "Speech recognition" figure in the
+  live screenshot is 0.0 ms: it measures the scripted stand-in, not Whisper.
+- **Windows: not run.** The HUD is pure Qt, and the Phase 3 Win32 input backend is unchanged
+  but has still never been run on Windows.
+- **Microphone hot-swap.** The device list is read when the Settings page opens. A changed
+  device applies at the next Start listening.
+- **Capture FPS** applies at the next app start, not live.
+
+## 10. Tests and actual results
+
+- **Baseline before Phase 4:** 297 passed, 2 skipped.
+- **After Phase 4, `xvfb-run -a -s "-screen 0 2048x1080x24" python -m pytest -q`:**
+  - Python 3.13: **325 passed, 2 skipped** (94.8 s).
+  - Python 3.11: **325 passed, 2 skipped** (105.1 s).
+  - The 2 skips are the Phase 1 real speech-model tests, which need ROYALEVOICE_WHISPER_MODEL or ROYALEVOICE_VOSK_MODEL.
+- **The 28 new tests cover:**
+  - one store, one pipeline and one executor, including across mode switches;
+  - typed commands completed only after vision confirms;
+  - an unconfirmed click is never shown completed;
+  - invalid, card-unavailable and insufficient-elixir commands send no input;
+  - the STOP button aborts mid-play and undoes the selection, the queue is dropped, and nothing runs until Resume;
+  - Pause, Resume and Cancel pending, by button and by voice;
+  - simulator disconnected, and stale GameState (vision stopped);
+  - an unknown card and a card below the 0.35 confidence threshold;
+  - recommend mode never clicks;
+  - a duplicate utterance is played once;
+  - VoiceEngine to executor, with the second Start listening ignored;
+  - a voice start failure shows "error";
+  - metrics are N/A until measured;
+  - clean shutdown with pending actions and an active voice session;
+  - thresholds can't be loosened from Settings;
+  - the HUD imports no input API or ADB.
+- **UI tests** check the real window's widgets: cards against the simulator's truth, the history table, buttons, the Execution switch and its confirmation, Unknown tiles, N/A tiles, and close.
+- **Live test** (`tests/test_live_hud.py`): the real simulator window, real MSS capture and real XTEST mouse input. Typed "Knight left bridge and Fireball the right bridge" gave both cards Completed (vision confirmed). "Valkyrie in the middle" was Rejected (insufficient elixir). A voice-engine phrase "Skeleton Army left bridge" gave Completed. No thread was left at shutdown.
+- **Flakiness found and fixed:**
+  - Repeated runs exposed a race in one *test*: it checked the queue before the worker thread had submitted. It was fixed, and shutdown now also waits up to 2 s for a typed command still being checked. After the fix, the HUD suites passed 10 runs in a row.
+  - The live test showed the click-timestamp race described in section 5. That was a real Phase 3 bug, and the HUD correctly showed those plays as **Failed**, not Completed. After the fix, the live test passed 12 runs in a row, and the Phase 3 tests (45) still pass.
+
+## 11. Performance (live run, Linux Xvfb, real simulator; `docs/perf/phase4_live_hud.json`)
+
+| Metric | Value |
+|---|---|
+| Vision FPS (capture set to 15) | 15.0 |
+| Capture | 4 to 7 ms |
+| Vision processing | 14 to 31 ms |
+| Card confidence (lowest of 4) | 1.00 |
+| Elixir confidence | 0.95 to 0.98 |
+| Command validation | 0.7 to 1.9 ms |
+| Command to card placed | 550 to 860 ms for the 2nd card of a 2-card phrase (includes waiting for the 1st card's confirmation and a fresh frame) |
+| Card placed to confirmed | 38 to 77 ms |
+| Speech end to command (scripted recogniser) | 355 to 360 ms, of which 350 ms is the VAD pause setting |
+| Speech recognition | 0.0 ms: **scripted stand-in, not Whisper** |
+
+The Phase 3 single-card measurement (command to click p50 414 ms) still applies. These are
+numbers from one machine with no GPU in a virtual display, not a Windows gaming PC.
+
+## 12. Limitations
+
+- Vision reads the screen, so the app window must not cover the simulator. Put them side by side. With no simulator window, capture falls back to the whole monitor (Phase 2 behaviour), and the dashboard shows "no window" and N/A.
+- The dashboard needs about 1440 x 860 pixels. Smaller windows scroll.
+- Your real mouse pointer moves while a card is played (Phase 3 design).
+- Nothing here has been tested against the original Clash Royale, and nothing sends input to it or uses ADB.
+
+## 13. How to launch
+
+```powershell
+pip install -r requirements.txt
+python -m royalevoice hud                          # vision starts, execution off
+python -m royalevoice hud --open-simulator         # also opens the training simulator
+python -m royalevoice hud --open-simulator --execute
+```
+
+## 14. Screenshots (`docs/screenshots/`)
+
+- `hud_dashboard_live.png`: the app during the live run, with real capture of the real simulator window. It shows Completed, Rejected and voice rows.
+- `hud_with_simulator_desktop.png`: the whole screen with the app and the simulator side by side.
+- `hud_settings.png`: the Settings page.
+- `hud_no_simulator.png`: launched with no simulator open. It shows "no window" and N/A everywhere, not invented values.
+
+## 15. Phase 5
+
+Not started. Waiting for your approval. Suggested scope:
+
+1. Run on Windows 10/11 with a real microphone and Whisper (`base.en` or `tiny.en`), using
+   the README checklist plus the HUD.
+2. Package a Windows build (PyInstaller) with a first-run model download screen.
+3. Measure end-to-end voice latency with real speech and tune the VAD pause.

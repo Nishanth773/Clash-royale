@@ -4,4 +4,4 @@ Phase 1 covers voice capture, offline speech recognition, intent parsing,
 aliases and validation. Vision, HUD and execution are later phases.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.4.0"

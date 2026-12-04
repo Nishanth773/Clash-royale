@@ -30,7 +30,7 @@ royalevoice/game          GameState, GameStateStore (thread-safe), connection st
 royalevoice/integration   Phase 1 report -> commands -> GameStateValidator -> recommendations (execute=false)
 royalevoice/assets        card + digit reference images (regenerate: vision templates --from-renderer)
 royalevoice/execution     Phase 3: SimulatorAdapter (exact window, input), ActionExecutor, VisualConfirmer, Runtime
-Phase 4 adds: hud/ (not created yet on purpose).
+royalevoice/hud           Phase 4 desktop app: AppController (no Qt) + PySide6 MainWindow, history, metrics
 
 ## Phase 2 rules
 - Vision reads pixels only. Nothing under royalevoice/vision, game or integration may import
@@ -48,6 +48,14 @@ Phase 4 adds: hud/ (not created yet on purpose).
 - Confirmation only from vision (CardTracker changes). Never retry automatically.
 - Config may tighten Phase 2 thresholds, never loosen them.
 
+## Phase 4 rules
+- The HUD never re-implements voice, vision or execution: AppController builds ONE store,
+  ONE pipeline/VisionService, ONE Runtime/executor, at most ONE VoiceEngine session.
+- Widgets are only touched on the GUI thread (QTimer pull); workers only feed history/metrics.
+- A command is shown "completed" only after executor confirmation == "confirmed".
+- Metrics are measured values or None (shown N/A). Never placeholder numbers.
+- hud/ must not import input APIs, ADB or royalevoice.simulator (test enforces it).
+
 ## Workflow per phase
 1. Read this file, docs/ARCHITECTURE.md and the relevant modules.
 2. Plan, implement, run `python -m pytest -q` (all must pass), update docs, report changed files.
@@ -61,4 +69,5 @@ python -m royalevoice simulator
 python -m royalevoice vision debug
 python -m royalevoice assist --once "fireball left bridge"
 python -m royalevoice run --execute --once "knight left bridge"   # simulator must be open
+python -m royalevoice hud [--open-simulator] [--execute]          # Phase 4 desktop app
 xvfb-run -a python -m pytest -q   # Linux headless: includes the live simulator tests

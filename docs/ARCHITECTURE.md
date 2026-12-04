@@ -1,4 +1,4 @@
-# Architecture (Phases 1 to 3)
+# Architecture (Phases 1 to 4)
 
 ```
  microphone ──► MicrophoneSource ─┐          (PortAudio callback thread: copy only)
@@ -119,3 +119,41 @@ store listener, so vision is never blocked.
 
 Mode A (`run`, `assist`) builds no executor and no input backend. Mode B (`run --execute`)
 is the only path that can send input, and only to the training simulator.
+
+# Phase 4: desktop app (royalevoice/hud)
+
+```
+royalevoice hud ─> hud/app.py: QApplication + theme ─> AppController (no Qt) ─> MainWindow (Qt)
+
+AppController owns exactly one of each (built from the existing modules, nothing re-implemented):
+  GameStateStore ── shared by VisionService, Runtime, executor, validator and the window
+  HudPipeline (VisionPipeline subclass; only adds "keep the last frame" for the preview)
+  VisionService(ScreenCapture(MSSSource)) ── rv-vision / capture threads
+  Runtime (Phase 3) ── Mode A recommend, or Mode B with the single ActionExecutor (rv-executor)
+       set_execution(on/off) creates / tears down that one executor under a lock
+  VoiceEngine (Phase 1), at most one session; created on rv-hud-voice-start (model loading),
+       attached with Runtime.attach_voice (+ rv-voice-watchdog), removed with detach_voice
+  Runtime echo callback ─> CommandHistory.feed + Metrics.on_record   (any thread, locked)
+  GameStateStore listener ─> Metrics.on_state
+
+MainWindow ── QTimer (preview_fps) on the GUI thread pulls: store.snapshot() (deep copy),
+  pipeline.frame(), history.snapshot(), metrics.snapshot(), executor state, voice status.
+  Buttons call controller methods, which call the existing executor stop/pause/resume/cancel.
+  No worker thread touches a widget.
+```
+
+Command lifecycle shown in the HUD comes only from Runtime/executor log records:
+`phrase` (received, interpreted, Phase 1 verdict) → `planned` / `rejected` (GameState checked,
+validated) → `executing` (just before the first click) → `action` (result + vision
+confirmation). Status `completed` is set only for `result == executed` and
+`confirmation == confirmed`; an unconfirmed click is `failed`.
+
+Additive changes to Phase 3 for this: `Runtime.set_execution`, `Runtime.detach_voice`,
+transcript and timing fields in the `phrase` record, `validation_ms` in `submitted` /
+`recommendation`, and an `executing` record in the executor. No safety check changed.
+
+Startup: config → store, pipeline, vision service, runtime (execution falls back to
+recommendations if no input backend) → optional simulator launch → vision → optional voice.
+Shutdown: stop accepting commands → stop voice → let a typed command being checked finish →
+executor.stop (abort + drop queue) → runtime.stop (executor and vision threads joined) →
+close the simulator if the app launched it → verify no `rv-*` worker is alive.

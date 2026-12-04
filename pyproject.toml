@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "royalevoice"
-version = "0.2.0"
-description = "RoyaleVoice AI - offline voice commands plus a training simulator and screen vision (recommendation only)"
+version = "0.4.0"
+description = "RoyaleVoice AI - offline voice commands, screen vision and a desktop HUD for the RoyaleVoice Training Simulator"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -17,6 +17,7 @@ dependencies = [
   "opencv-python>=4.8",
   "mss>=9.0",
   "psutil>=5.9",
+  "PySide6>=6.6",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +27,9 @@ dev = ["pytest>=8", "jsonschema>=4"]
 
 [project.scripts]
 royalevoice = "royalevoice.cli:main"
+
+[project.gui-scripts]
+royalevoice-hud = "royalevoice.hud.app:main"
 
 [tool.setuptools.packages.find]
 include = ["royalevoice*"]

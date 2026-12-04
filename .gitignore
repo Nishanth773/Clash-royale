@@ -12,4 +12,5 @@ latency*.json
 latency*.csv
 logs/
 screenshots/
+!docs/screenshots/
 sim_screens_out/

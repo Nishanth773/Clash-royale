@@ -1,0 +1,364 @@
+"""AppController: the one place that owns every running service of the desktop app.
+
+No Qt here (unit-testable). It holds exactly one of each:
+  GameStateStore, VisionService (capture + pipeline), Runtime (Phase 3: validation and,
+  when enabled, the single ActionExecutor), VoiceEngine session, simulator process.
+Everything the UI shows arrives through ``events`` (a thread-safe queue) or is read with
+``snapshot()``/``latest_frame()``; the UI thread never blocks on vision, voice or execution.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import queue
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from ..app import build_pipeline
+from ..config import Settings, load_catalog
+from ..execution.config import ExecutionConfig
+from ..execution.runtime import Runtime
+from ..game.game_state import GameState, GameStateStore
+from ..vision.calibration import Calibration
+from ..vision.pipeline import VisionPipeline, VisionService
+from ..vision.screen_capture import Frame, ScreenCapture
+from .history import CommandHistory
+from .metrics import Metrics
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class HudPreferences:
+    """Application preferences (hud.json in the settings folder). Only things the app supports."""
+
+    start_vision_on_launch: bool = True
+    open_simulator_on_launch: bool = False
+    start_listening_on_launch: bool = False
+    execution_on_launch: bool = False  # Mode B stays off unless the user asks for it
+    capture_fps: float = 10.0
+    preview_fps: float = 10.0
+    show_overlay: bool = True
+    show_performance: bool = True
+    history_limit: int = 200
+
+    @classmethod
+    def load(cls, path: Path) -> "HudPreferences":
+        if not path.exists():
+            return cls()
+        data = json.loads(path.read_text(encoding="utf-8"))
+        known = set(cls.__dataclass_fields__)
+        return cls(**{k: v for k, v in data.items() if k in known})
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+
+
+class HudPipeline(VisionPipeline):
+    """The normal vision pipeline; it also keeps the frame it just analysed, so the preview
+    shows exactly the pixels the GameState came from (no second pipeline, no extra capture)."""
+
+    def __init__(self, *a, **kw) -> None:
+        super().__init__(*a, **kw)
+        self._frame_lock = threading.Lock()
+        self.last_frame: Optional[Frame] = None
+
+    def process(self, frame: Frame, capture_errors_in_row: int = 0) -> GameState:
+        st = super().process(frame, capture_errors_in_row)
+        with self._frame_lock:
+            self.last_frame = frame
+        return st
+
+    def frame(self) -> Optional[Frame]:
+        with self._frame_lock:
+            return self.last_frame
+
+
+class AppController:
+    def __init__(self, settings: Optional[Settings] = None, exec_config: Optional[ExecutionConfig] = None,
+                 prefs: Optional[HudPreferences] = None, source_factory: Optional[Callable[[], Any]] = None,
+                 adapter=None, recognizer_factory: Optional[Callable[[Settings, Any], Any]] = None,
+                 audio_source_factory: Optional[Callable[[Settings], Any]] = None,
+                 user_dir: Optional[Path] = None) -> None:
+        self.settings = settings or Settings.load()
+        self.user_dir = Path(user_dir or self.settings.user_dir)
+        self.exec_cfg = exec_config or ExecutionConfig.load(self.user_dir / "execution.json")
+        self.prefs = prefs or HudPreferences.load(self.user_dir / "hud.json")
+        self._source_factory = source_factory or self._default_source
+        self._adapter = adapter
+        self._recognizer_factory = recognizer_factory or self._default_recognizer
+        self._audio_factory = audio_source_factory or self._default_audio
+        self.catalog = load_catalog()
+        self.events: "queue.Queue[tuple[str, Any]]" = queue.Queue()
+        self.history = CommandHistory(self.prefs.history_limit)
+        self.metrics = Metrics()
+        self.store: Optional[GameStateStore] = None
+        self.pipeline: Optional[HudPipeline] = None
+        self.vision: Optional[VisionService] = None
+        self.runtime: Optional[Runtime] = None
+        self.engine = None
+        self._recognizer = None
+        self._sim_proc: Optional[subprocess.Popen] = None
+        self._accepting = False
+        self._text_threads: list[threading.Thread] = []
+        self._voice_lock = threading.Lock()
+        self.voice_status = "off"  # off | loading | listening | error
+        self.voice_error: Optional[str] = None
+        self.last_transcript: Optional[dict] = None
+        self.started = False
+
+    # ================================================================ startup
+    def start(self) -> None:
+        """1 config (already loaded) 2 services 3 vision 4 simulator 5 voice (on request)."""
+        self.events.put(("status", "starting"))
+        self.store = GameStateStore()
+        self.store.add_listener(self.metrics.on_state)
+        self.pipeline = HudPipeline(Calibration.load())
+        self.vision = VisionService(ScreenCapture(self._source_factory(), fps=self.prefs.capture_fps),
+                                    self.pipeline, self.store)
+        self.exec_cfg.enabled = bool(self.prefs.execution_on_launch or self.exec_cfg.enabled)
+        try:
+            self.runtime = Runtime(build_pipeline(self.settings), self.store, self.vision, self.exec_cfg,
+                                   adapter=self._adapter, echo=self._on_record)
+        except Exception as e:  # e.g. no input backend on this OS: fall back to recommendations
+            self.events.put(("error", f"execution unavailable: {e}"))
+            self.exec_cfg.enabled = False
+            self.runtime = Runtime(build_pipeline(self.settings), self.store, self.vision, self.exec_cfg,
+                                   echo=self._on_record)
+        if self.prefs.open_simulator_on_launch:
+            self.open_simulator()
+        if self.prefs.start_vision_on_launch:
+            self.runtime.start(wait_for_state_s=0)
+        self._accepting = True
+        self.started = True
+        self.events.put(("status", "running"))
+        if self.prefs.start_listening_on_launch:
+            self.start_listening()
+
+    def start_vision(self) -> None:
+        if self.runtime and not self.runtime._started:
+            self.runtime.start(wait_for_state_s=0)
+
+    @property
+    def vision_running(self) -> bool:
+        return bool(self.runtime and self.runtime._started and self.vision and self.vision._thread
+                    and self.vision._thread.is_alive())
+
+    def _default_source(self):
+        from ..vision.screen_capture import MSSSource
+
+        return MSSSource()
+
+    def _default_recognizer(self, settings: Settings, pipe):
+        from ..voice.recognizer import create_recognizer
+        from ..app import vosk_phrases
+
+        rec, _report = create_recognizer(settings.recognizer, pipe.catalog.vocabulary(), vosk_phrases(pipe))
+        return rec
+
+    def _default_audio(self, settings: Settings):
+        from ..voice.sources import MicrophoneSource
+
+        return MicrophoneSource(settings.audio.device, settings.audio.sample_rate, settings.audio.frame_ms)
+
+    # ================================================================ events
+    def _on_record(self, rec: dict) -> None:
+        self.history.feed(rec)
+        self.metrics.on_record(rec)
+        if rec.get("event") == "phrase" and rec.get("transcript"):
+            self.last_transcript = rec["transcript"]
+        if rec.get("event") == "voice_failure":
+            self.voice_status, self.voice_error = "error", rec.get("failure_reason")
+        self.events.put(("record", rec))
+
+    # ================================================================ state for the UI
+    @property
+    def mode(self) -> str:
+        return self.runtime.mode if self.runtime else "recommend"
+
+    def snapshot(self) -> GameState:
+        return self.store.snapshot() if self.store else GameState()
+
+    def latest_frame(self) -> Optional[Frame]:
+        return self.pipeline.frame() if self.pipeline else None
+
+    def card_cost(self, name: Optional[str]) -> Optional[int]:
+        c = self.catalog.cards.get(name) if name else None
+        return c.elixir if c else None
+
+    def executor_state(self) -> dict:
+        ex = self.runtime.executor if self.runtime else None
+        if ex is None:
+            return {"mode": self.mode, "paused": False, "pending": 0, "busy": False}
+        return {"mode": self.mode, "paused": ex.paused, "pending": len(ex.pending), "busy": ex._busy}
+
+    def performance(self) -> dict:
+        return self.metrics.snapshot(self.snapshot() if self.store else None)
+
+    # ================================================================ commands
+    def submit_text(self, text: str) -> bool:
+        """Typed command: same path as voice (Phase 1 -> Phase 2/3). Runs on a worker thread."""
+        if not self._accepting or not text.strip():
+            return False
+        t = threading.Thread(target=self._safe, args=(self.runtime.handle_text, text.strip()),
+                             name="rv-hud-text", daemon=True)
+        self._text_threads = [x for x in self._text_threads if x.is_alive()] + [t]
+        t.start()
+        return True
+
+    def _safe(self, fn, *a) -> None:
+        try:
+            fn(*a)
+        except Exception as e:
+            log.exception("command failed")
+            self.events.put(("error", f"{type(e).__name__}: {e}"))
+
+    def stop_actions(self) -> None:
+        if self.runtime and self.runtime.executor:
+            self.runtime.executor.stop("HUD stop button")
+
+    def pause(self) -> None:
+        if self.runtime and self.runtime.executor:
+            self.runtime.executor.pause()
+
+    def resume(self) -> None:
+        if self.runtime and self.runtime.executor:
+            self.runtime.executor.resume()
+
+    def cancel(self, scope: str = "all") -> None:
+        if self.runtime and self.runtime.executor:
+            self.runtime.executor.cancel(scope)
+
+    def set_execution(self, enabled: bool) -> str:
+        try:
+            mode = self.runtime.set_execution(enabled)
+        except Exception as e:
+            self.events.put(("error", f"execution unavailable: {e}"))
+            mode = self.runtime.mode
+        self.events.put(("mode", mode))
+        return mode
+
+    # ================================================================ voice
+    def start_listening(self) -> None:
+        """Start one microphone session (never two). Model loading runs on a worker thread."""
+        with self._voice_lock:
+            if self.voice_status in ("loading", "listening") or not self._accepting:
+                return
+            self.voice_status, self.voice_error = "loading", None
+        self.events.put(("voice", self.voice_status))
+        threading.Thread(target=self._start_voice, name="rv-hud-voice-start", daemon=True).start()
+
+    def _start_voice(self) -> None:
+        from ..voice.engine import VoiceEngine
+
+        try:
+            if self._recognizer is None:
+                self._recognizer = self._recognizer_factory(self.settings, self.runtime.pipeline)
+            source = self._audio_factory(self.settings)
+            pipe = self.runtime.pipeline
+            engine = VoiceEngine(source, self._recognizer, pipe.parser, pipe.validator, self.settings)
+            with self._voice_lock:
+                if not self._accepting or self.voice_status != "loading":
+                    return
+                self.runtime.attach_voice(engine)
+                engine.start()
+                self.engine = engine
+                self.voice_status = "listening"
+            self.events.put(("voice", "listening"))
+        except Exception as e:
+            self.voice_status, self.voice_error = "error", f"{type(e).__name__}: {e}"
+            self.events.put(("voice", "error"))
+
+    def stop_listening(self) -> None:
+        with self._voice_lock:
+            if self.runtime:
+                self.runtime.detach_voice()
+            self.engine = None
+            if self.voice_status != "error":
+                self.voice_status = "off"
+        self.events.put(("voice", self.voice_status))
+
+    # ================================================================ simulator
+    def open_simulator(self) -> bool:
+        if self._sim_proc is not None and self._sim_proc.poll() is None:
+            return False
+        self._sim_proc = subprocess.Popen([sys.executable, "-m", "royalevoice", "simulator"],
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.events.put(("simulator", "launched"))
+        return True
+
+    @property
+    def simulator_launched(self) -> bool:
+        return self._sim_proc is not None and self._sim_proc.poll() is None
+
+    def window_check(self) -> dict:
+        try:
+            if self.runtime and self.runtime._adapter is not None:
+                return self.runtime._adapter.check()
+            from ..execution.simulator_adapter import SimulatorAdapter
+            from ..execution.windows import default_backend
+
+            return SimulatorAdapter(default_backend()).check()
+        except Exception as e:
+            return {"ok": False, "code": "no_input_backend", "message": str(e)}
+
+    # ================================================================ settings
+    def save_settings(self, settings: Settings) -> Path:
+        self.settings = settings
+        self._recognizer = None  # reload with the new recogniser settings next time
+        return settings.save(self.user_dir / "settings.json")
+
+    def save_execution_config(self, cfg: ExecutionConfig) -> list[str]:
+        cfg.enforce_limits()  # never looser than Phase 2
+        cfg.save(self.user_dir / "execution.json")
+        return cfg.warnings
+
+    def save_prefs(self, prefs: HudPreferences) -> None:
+        self.prefs = prefs
+        prefs.save(self.user_dir / "hud.json")
+
+    # ================================================================ shutdown
+    def shutdown(self, timeout: float = 5.0) -> dict:
+        """1 stop accepting 2 stop voice 3 cancel pending 4 stop vision 5 simulator 6 workers."""
+        steps = []
+        self._accepting = False
+        steps.append("stopped accepting commands")
+        try:
+            self.stop_listening()
+            steps.append("voice stopped")
+        except Exception as e:
+            steps.append(f"voice stop error: {e}")
+        for t in list(self._text_threads):  # a typed command still being checked finishes first
+            t.join(2.0)
+        if self.runtime and self.runtime.executor:
+            self.runtime.executor.stop("application closing")
+            steps.append("pending actions cancelled")
+        if self.runtime:
+            self.runtime.stop()  # executor shutdown + vision stop (joins threads)
+            steps.append("executor and vision stopped")
+        if self._sim_proc is not None and self._sim_proc.poll() is None:
+            self._sim_proc.terminate()
+            try:
+                self._sim_proc.wait(timeout)
+            except subprocess.TimeoutExpired:
+                self._sim_proc.kill()
+            steps.append("simulator closed (it was opened by the app)")
+        deadline = time.time() + timeout
+        names = ("rv-vision", "rv-capture", "rv-speech", "rv-executor", "rv-voice-watchdog", "rv-screen-capture",
+                 "rv-hud-text", "rv-hud-voice-start")
+        while time.time() < deadline:
+            alive = [t.name for t in threading.enumerate() if t.name.startswith(names) and t.is_alive()]
+            if not alive:
+                break
+            time.sleep(0.05)
+        self.started = False
+        report = {"steps": steps, "threads_left": alive}
+        self.events.put(("status", "stopped"))
+        return report

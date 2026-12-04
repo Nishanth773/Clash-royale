@@ -277,11 +277,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     from .phase3_cli import add_phase3_commands  # Phase 3: run (recommend / --execute), window-check
 
     add_phase3_commands(sub)
+    hp = sub.add_parser("hud", help="Phase 4 desktop app (PySide6)", add_help=False)
+    hp.add_argument("hud_args", nargs=argparse.REMAINDER)
+    hp.set_defaults(func=lambda a: __import__("royalevoice.hud.app", fromlist=["main"]).main(a.hud_args))
     return p
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["hud"]:  # the desktop app has its own option parser
+        from .hud.app import main as hud_main
+
+        return hud_main(argv[1:])
     if argv[:1] == ["simulator"]:  # the simulator has its own option parser
         from .simulator.main import main as simulator_main
 

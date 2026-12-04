@@ -11,7 +11,10 @@ Offline voice command engine for a Clash Royale assistant.
   validated on a fresh GameState, the card is played with the mouse in the window titled
   exactly "RoyaleVoice Training Simulator", and vision confirms it. **Off by default**
   (`run --execute`). Never connects to, or sends input to, the original game.
-- HUD comes in a later phase.
+- **Phase 4**: the **desktop app** (`python -m royalevoice hud`). One window that runs the
+  Phase 1 voice engine, the Phase 2 vision and the Phase 3 executor together and shows the
+  live simulator, detected cards, elixir, arena, each command's progress, history and
+  measured performance. STOP / Pause / Resume / Cancel buttons. Execution still off by default.
 
 > **The training simulator is not Clash Royale.** It is an original, Clash Royale-inspired
 > practice arena written for this project (`royalevoice/simulator/`). All of its graphics,
@@ -35,7 +38,7 @@ Everything runs on your PC. After the one-time model download, no audio or text 
    py -3.11 -m venv .venv
    .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python -m pytest -q            # about 290 pass; real-model and live-display tests skip
+   python -m pytest -q            # about 320 pass; real-model and live-display tests skip
    ```
 3. Download the speech model once (about 75 MB for `tiny.en`, 145 MB for `base.en`; needs internet this one time):
    ```powershell
@@ -151,6 +154,63 @@ On Windows, if Windows refuses to bring the simulator forward, the action is ref
 `window_not_foreground`. Click the simulator once and try again. Display scaling (DPI) is
 handled; a mismatch is refused with `cursor_mismatch`. See [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md).
 
+## Phase 4: the desktop app
+
+```powershell
+pip install -r requirements.txt       # adds PySide6 (Qt) for the window
+python -m royalevoice hud             # or: royalevoice-hud after `pip install -e .`
+python -m royalevoice hud --open-simulator --execute
+```
+
+`--open-simulator` also starts the training simulator; `--execute` starts with execution on
+(otherwise use the **Execution** switch at the top right, which asks before turning it on).
+Put the app and the simulator side by side so they don't overlap: vision reads the simulator
+window's pixels from the screen. The dashboard needs about 1440 x 860 pixels; on a smaller
+screen it scrolls.
+
+What you see (everything comes from the running modules; anything not measured or not
+detected yet shows **N/A**):
+
+- **Header**: app status, simulator connection (connected / stale / no window / disconnected),
+  microphone status, the Execution switch, Settings.
+- **Live simulator**: the captured frames, with the detected arena, river, bridges, towers,
+  card slots and named positions drawn on top (Overlay box). Frame number and age underneath.
+- **Detected cards**: the four slots as vision reads them, each cropped from the live frame,
+  with confidence, elixir cost and whether it is affordable. A slot vision can't read says
+  **Unknown**. Next card and last played card.
+- **Elixir** (value, confidence, bar and digit readings) and **Arena and positions**.
+- **Voice control**: Start / Stop listening (one microphone session at a time), last phrase
+  heard, how it was parsed, and a text box that takes typed commands down the same path.
+- **Command execution**: the latest phrase moving through Received, Interpreted, GameState
+  checked, Validated, Execution started, then Completed / Rejected / Failed / Cancelled.
+  **Completed only appears after vision has seen the card leave the hand.** Below it: STOP,
+  Pause, Resume, Cancel pending.
+- **Command history**: time, what was said, action and card, position, validation result,
+  outcome.
+- **Performance**: vision FPS, capture time, vision processing time, lowest card confidence,
+  speech recognition time, speech end to command, command validation time, command to card
+  placed, card placed to confirmed. Only values actually measured in this session.
+
+**Voice controls** work as in Phase 3: say *stop*, *pause*, *resume*, *cancel* or
+*cancel the fireball*. The buttons do the same. STOP aborts the card being played (the
+selection is undone), drops everything queued and holds until Resume.
+
+**Settings** page: microphone, recogniser (auto / Whisper / Vosk), Whisper model, Vosk model
+folder, pause that ends a phrase, minimum speech confidence (saved to `settings.json`, used
+the next time you press Start listening); execution thresholds (saved to `execution.json`;
+they can only be made stricter than Phase 2's, never looser); vision configuration (read
+only); simulator window check; startup options (start vision, open the simulator, start
+listening, turn execution on) and capture / refresh rates (saved to `hud.json`).
+
+Closing the window stops taking commands, stops the microphone, cancels anything pending,
+stops the executor and vision, closes the simulator if the app opened it, and waits for every
+worker thread.
+
+Limits: the app has been run on Linux (X11) with the real simulator window, real screen
+capture and real mouse input. It has **not** been run on Windows yet, and never with a real
+microphone or Whisper model (none in the build environment). See
+[docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md).
+
 ## What it understands
 
 - Cards: 47 cards incl. Valkyrie, Hog Rider, Fireball, Skeleton Army, Musketeer, Mini P.E.K.K.A,
@@ -204,6 +264,9 @@ This path has unit tests with a fake client only; it has not been run against th
 - docs/PHASE3_INTEGRATION_GUIDE.md — what Phase 3 builds on and the rules it must keep
 - docs/phase3_implementation_plan.md — Phase 3 plan written before coding
 - docs/PHASE3_REPORT.md — Phase 3 architecture, test results, Windows notes, limitations
+- docs/phase4_implementation_plan.md — Phase 4 plan written before coding
+- docs/PHASE4_REPORT.md — Phase 4 desktop app: architecture, tests, performance, limitations
+- docs/screenshots/ — screenshots of the desktop app
 - docs/perf/*.json — raw Phase 2 performance runs
 - docs/MASTER_SPEC.md — the project brief
 - CLAUDE.md — rules for future development phases

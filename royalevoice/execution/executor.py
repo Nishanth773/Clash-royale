@@ -315,6 +315,9 @@ class ActionExecutor:
         slot_xy = (ox + slot.rect["x"] + slot.rect["w"] / 2, oy + slot.rect["y"] + slot.rect["h"] / 2)
         target_xy = (rec.target["screen_x"], rec.target["screen_y"])
         # 3. input (the adapter re-checks the exact window before each click; abort is checked between clicks)
+        self.log.write({"event": "executing", "action_id": action.id, "batch_id": action.batch_id,
+                        "card": action.card, "position": action.position, "slot": rec.slot,
+                        "elixir_available": rec.elixir.get("available"), "card_confidence": rec.card_confidence})
         res = self.adapter.play(slot_xy, target_xy, abort)
         info.update(slot_xy=[round(v) for v in slot_xy], target_xy=[round(v) for v in target_xy])
         if res.status == "aborted":

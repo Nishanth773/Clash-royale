@@ -84,7 +84,8 @@ class VisualConfirmer:
             last = self.store.snapshot()
             return Confirmation(False, "confirmation_timeout", waited, {
                 "slot_now": last.hand[slot].card if len(last.hand) > slot else None,
-                "last_frame": last.frame_index, "last_frame_age_s": round(last.age_s(), 3)})
+                "last_frame": last.frame_index, "last_frame_age_s": round(last.age_s(), 3),
+                "recent_changes": list((last.rotation or {}).get("recent_changes", []))[-4:]})
         ch = self.find_change(st, card, slot, t_click)
         return Confirmation(True, "confirmed", waited, {
             "change": ch, "frame": st.frame_index, "slot_now": st.hand[slot].card if len(st.hand) > slot else None,

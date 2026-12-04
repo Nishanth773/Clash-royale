@@ -98,8 +98,11 @@ class SimulatorAdapter:
         if str(fg) != str(win.handle):
             if not self.backend.activate(win.handle) or str(self.backend.foreground()) != str(win.handle):
                 raise WindowSafetyError("window_not_foreground", "the simulator is not the active window")
+        # "t" is taken just before the press is sent: the simulator can handle the click (and a frame
+        # can be captured) before press() returns, so a later timestamp could miss the visual change.
+        t = time.time()
         self.backend.press(button)
-        return {"what": what, "x": x, "y": y, "button": button, "t": time.time()}
+        return {"what": what, "x": x, "y": y, "button": button, "t": t, "t_done": time.time()}
 
     # ------------------------------------------------------------ public
     def play(self, slot_xy: tuple[float, float], target_xy: tuple[float, float],

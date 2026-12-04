@@ -10,6 +10,8 @@ pygame>=2.5
 opencv-python>=4.8
 mss>=9.0
 psutil>=5.9
+# Phase 4: desktop app (Qt)
+PySide6>=6.6
 # Tests
 pytest>=8
 jsonschema>=4

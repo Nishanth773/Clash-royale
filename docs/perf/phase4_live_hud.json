@@ -1,0 +1,13 @@
+{
+  "vision_fps": 14.954001677762621,
+  "capture_ms": 6.56840400006331,
+  "vision_ms": 31.065632999798254,
+  "frame_to_state_ms": 31.306743621826172,
+  "card_confidence": 1.0,
+  "elixir_confidence": 0.9821982383728027,
+  "voice_asr_ms": 0.0,
+  "voice_total_ms": 360.0,
+  "validation_ms": 0.72,
+  "execution_ms": 553.5871982574463,
+  "confirmation_ms": 77.2
+}

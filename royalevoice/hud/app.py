@@ -1,0 +1,56 @@
+"""Desktop app entry point:  python -m royalevoice hud   (or the ``royalevoice-hud`` command)."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="royalevoice hud", description="RoyaleVoice AI desktop app")
+    ap.add_argument("--execute", action="store_true", help="start with execution in the simulator switched on")
+    ap.add_argument("--open-simulator", action="store_true", help="also open the training simulator")
+    ap.add_argument("--screenshot", help="(testing) save a screenshot of the window after --seconds and quit")
+    ap.add_argument("--seconds", type=float, default=0, help="(testing) close the app after N seconds")
+    a = ap.parse_args(argv)
+    try:
+        from PySide6.QtGui import QFont
+        from PySide6.QtWidgets import QApplication
+    except ImportError as e:
+        print(f"PySide6 is needed for the desktop app: pip install PySide6 ({e})", file=sys.stderr)
+        return 2
+    from . import theme
+    from .controller import AppController
+    from .window import MainWindow
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName("RoyaleVoice AI")
+    app.setStyleSheet(theme.STYLESHEET)
+    f = QFont()
+    f.setPointSizeF(10)
+    app.setFont(f)
+    c = AppController()
+    if a.execute:
+        c.prefs.execution_on_launch = True
+    if a.open_simulator:
+        c.prefs.open_simulator_on_launch = True
+    c.start()
+    w = MainWindow(c)
+    w.show()
+    if a.seconds:
+        from PySide6.QtCore import QTimer
+
+        def finish():
+            if a.screenshot:
+                w.grab().save(a.screenshot)
+            w.close()
+
+        QTimer.singleShot(int(a.seconds * 1000), finish)
+    code = app.exec()
+    if c.started:  # window closed some other way
+        c.shutdown()
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
