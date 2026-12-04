@@ -22,7 +22,7 @@ from ..models import (
     Verdict,
 )
 
-PRIORITY = {Action.PAUSE: 100, Action.CANCEL: 100, Action.RESUME: 90, Action.CORRECT: 50, Action.DEPLOY: 0}
+PRIORITY = {Action.STOP: 110, Action.PAUSE: 100, Action.CANCEL: 100, Action.RESUME: 90, Action.CORRECT: 50, Action.DEPLOY: 0}
 
 _REJECT = {IssueCode.UNKNOWN_CARD, IssueCode.INVALID_POSITION, IssueCode.INVALID_PLACEMENT}
 _CLARIFY = {
@@ -80,7 +80,7 @@ class CommandValidator:
         reasons = list(cmd.issues)
         prio = PRIORITY[cmd.action]
 
-        if cmd.action in (Action.PAUSE, Action.CANCEL):
+        if cmd.action in (Action.STOP, Action.PAUSE, Action.CANCEL):
             if cmd.asr_confidence < s.min_stop_confidence:
                 reasons.append(self._low_asr(cmd))
             if cmd.action is Action.CANCEL and cmd.scope == "ambiguous":
@@ -143,7 +143,7 @@ class CommandValidator:
         cmds = report.commands
         for i, vc in enumerate(cmds):
             c = vc.command
-            if c.action is not Action.CANCEL or not vc.executable:
+            if c.action not in (Action.CANCEL, Action.STOP) or not vc.executable:
                 continue
             earlier = [p for p in cmds[:i] if p.command.action is Action.DEPLOY and p.verdict is not Verdict.REJECTED
                        and not _has(p.reasons, IssueCode.CANCELLED_IN_UTTERANCE)]
@@ -153,7 +153,7 @@ class CommandValidator:
                     # consumed by this utterance: don't also cancel what's already queued
                     vc.verdict = Verdict.REJECTED
                     vc.reasons.append(Issue(IssueCode.CANCELLED_IN_UTTERANCE, "applied to the command just spoken"))
-            elif c.scope == "all":
+            elif c.scope == "all":  # cancel all / stop
                 for p in earlier:
                     _cancel(p, c)
             elif c.card:

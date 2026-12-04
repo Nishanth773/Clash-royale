@@ -34,8 +34,8 @@ numpy, sounddevice, rapidfuzz, faster-whisper (core); vosk (optional); pytest (d
 google-genai (optional, only if the Gemini fallback is enabled). Python 3.11+.
 
 ## Tests
-`python -m pytest -q` → **148 passed, 2 skipped** on Python 3.11.x and 3.13 (Linux).
-- tests/test_parser.py: 97 parsing cases (spec example, single, aliases, pronunciation
+`python -m pytest -q` → **171 passed, 2 skipped** (after the audit fixes; was 148) on Python 3.11.x and 3.13 (Linux).
+- tests/test_parser.py: 101 parsing cases (spec example, single, aliases, pronunciation
   variants, multiple commands, corrections, pause/resume/cancel, unknown/ambiguous/invalid,
   filler/noise, low confidence, speed).
 - tests/test_aliases.py (12), test_validator.py (11), test_voice.py (18: VAD, noise handling,

@@ -21,7 +21,7 @@ from ..models import Action, Command, ParseResult
 from .aliases import AliasStore
 
 _PROMPT = """You convert Clash Royale voice commands into JSON. Reply with JSON only:
-{{"commands": [{{"action": "deploy"|"pause"|"resume"|"cancel", "card": <card or null>, "position": <position or null>}}]}}
+{{"commands": [{{"action": "deploy"|"pause"|"stop"|"resume"|"cancel", "card": <card or null>, "position": <position or null>}}]}}
 Allowed cards: {cards}
 Allowed positions: {positions}
 If you are not sure, return {{"commands": []}}.
@@ -88,7 +88,7 @@ class GeminiTextFallback:
             card = self.aliases.canonical_card(card) if isinstance(card, str) else None
             pos = pos if isinstance(pos, str) and pos in cat.positions else None
             cmd = Command(action, card=card, position=pos, source_text=f"[gemini] {text}", asr_confidence=asr_confidence)
-            if action is Action.CANCEL:
+            if action in (Action.CANCEL, Action.STOP):
                 cmd.scope = card or "all"
             result.commands.append(cmd)
         return result

@@ -208,7 +208,7 @@ class VoiceEngine:
         for vc in dispatch:
             if not vc.executable:
                 continue
-            if vc.command.action is Action.PAUSE:
+            if vc.command.action in (Action.PAUSE, Action.STOP):
                 self.pause()
             elif vc.command.action is Action.RESUME:
                 self.resume()

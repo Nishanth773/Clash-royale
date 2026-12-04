@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "royalevoice/command_report/1.0",
+  "title": "RoyaleVoice validated command report (Phase 1 output, Phase 2+ input)",
+  "description": "Produced by ValidationReport.to_dict(). Only commands with verdict 'executable' may ever be acted on. Dispatch order: priority descending, then list order (CommandValidator.ordered).",
+  "type": "object",
+  "required": ["schema_version", "text", "commands", "issues"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "text": {"type": "string", "description": "transcript the commands came from"},
+    "commands": {"type": "array", "items": {"$ref": "#/$defs/command"}},
+    "issues": {"type": "array", "items": {"$ref": "#/$defs/issue"}, "description": "utterance-level issues, e.g. no_command"}
+  },
+  "$defs": {
+    "issue": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"enum": ["unknown_card", "missing_card", "missing_position", "ambiguous_card", "ambiguous_position",
+                          "invalid_position", "invalid_placement", "low_asr_confidence", "low_match_confidence",
+                          "multiple_cards", "no_command", "cancelled_in_utterance", "nothing_to_correct"]},
+        "message": {"type": "string"},
+        "candidates": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["action", "verdict", "priority", "confidence", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {"enum": ["deploy", "pause", "stop", "resume", "cancel", "correct"]},
+        "card": {"type": ["string", "null"], "description": "canonical name from config/cards.json"},
+        "position": {"type": ["string", "null"], "description": "name from config/positions.json"},
+        "scope": {"type": "string", "description": "cancel/stop: 'all' | 'last' | card name | 'ambiguous'"},
+        "verdict": {"enum": ["executable", "needs_clarification", "rejected"]},
+        "priority": {"type": "integer", "description": "stop 110, pause/cancel 100, resume 90, correct 50, deploy 0"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "reasons": {"type": "array", "items": {"$ref": "#/$defs/issue"}}
+      },
+      "allOf": [
+        {"if": {"properties": {"action": {"const": "deploy"}, "verdict": {"const": "executable"}}},
+         "then": {"required": ["card", "position"], "properties": {"card": {"type": "string"}, "position": {"type": "string"}}}},
+        {"if": {"properties": {"verdict": {"const": "executable"}}}, "then": {"properties": {"reasons": {"maxItems": 0}}}}
+      ]
+    }
+  }
+}

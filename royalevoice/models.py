@@ -14,12 +14,15 @@ from typing import Any, Optional
 class Action(str, Enum):
     DEPLOY = "deploy"
     PAUSE = "pause"
+    STOP = "stop"  # emergency stop: pause AND clear everything queued
     RESUME = "resume"
     CANCEL = "cancel"
     CORRECT = "correct"  # amends the previous command (e.g. "no, right bridge")
 
 
-CONTROL_ACTIONS = frozenset({Action.PAUSE, Action.RESUME, Action.CANCEL})
+CONTROL_ACTIONS = frozenset({Action.PAUSE, Action.STOP, Action.RESUME, Action.CANCEL})
+
+SCHEMA_VERSION = "1.0"  # bump when the JSON command format changes (docs/command_schema.json)
 
 
 class IssueCode(str, Enum):
@@ -186,6 +189,7 @@ class ValidationReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "schema_version": SCHEMA_VERSION,
             "text": self.parse.text,
             "commands": [c.to_dict() for c in self.commands],
             "issues": [i.to_dict() for i in self.parse.issues],

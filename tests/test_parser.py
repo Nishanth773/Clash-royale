@@ -115,7 +115,9 @@ CONTROLS = [
     ("hold on", [{"action": "pause"}]),
     ("wait a second", [{"action": "pause"}]),
     ("wait", [{"action": "pause"}]),
-    ("stop", [{"action": "pause"}]),
+    ("stop", [{"action": "stop", "scope": "all"}]),
+    ("stop everything", [{"action": "stop", "scope": "all"}]),
+    ("emergency stop", [{"action": "stop", "scope": "all"}]),
     ("resume", [{"action": "resume"}]),
     ("unpause", [{"action": "resume"}]),
     ("carry on", [{"action": "resume"}]),
@@ -223,3 +225,15 @@ def test_parser_is_fast(parser):
         parser.parse("Drop Valkyrie in the middle, then Fireball the right bridge, no wait, the left bridge")
     per_call_ms = (time.perf_counter() - t0) * 1000 / 200
     assert per_call_ms < 5.0
+
+
+def test_stop_halts_and_drops_commands_in_same_phrase(interpret, parser, validator):
+    ok, other, report = interpret("hog left bridge, stop")
+    assert ok == [{"action": "stop", "scope": "all"}]
+    assert other == [("rejected", ["cancelled_in_utterance"])]
+    assert validator.ordered(report)[0].priority == 110  # stop outranks everything
+
+
+def test_stop_with_low_confidence_still_executes(interpret):
+    ok, _, _ = interpret("stop", asr_confidence=0.45)
+    assert ok == [{"action": "stop", "scope": "all"}]

@@ -7,5 +7,6 @@ faster-whisper>=1.0.3
 vosk>=0.3.45
 # Tests
 pytest>=8
+jsonschema>=4
 # Optional, OFF by default: text-only Gemini fallback for phrases the offline parser can't read
 # google-genai>=1.0

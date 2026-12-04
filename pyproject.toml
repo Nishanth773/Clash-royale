@@ -18,7 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 vosk = ["vosk>=0.3.45"]
 gemini = ["google-genai>=1.0"]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "jsonschema>=4"]
 
 [project.scripts]
 royalevoice = "royalevoice.cli:main"

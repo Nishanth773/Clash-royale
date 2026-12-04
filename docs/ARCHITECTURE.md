@@ -47,7 +47,13 @@ set. Run `python -m royalevoice bench samples/tts` on the target PC to see the r
 - `needs_clarification`: missing, ambiguous, or below a confidence threshold.
 - `rejected`: unknown card, impossible placement, or cancelled within the same phrase.
 
-Pause and cancel accept lower speech confidence (0.40) than deploy/resume (0.55)
+Priorities: stop 110, pause/cancel 100, resume 90, correct 50, deploy 0.
+`stop` = pause + clear queue; `pause` keeps the queue.
+
+Output contract: `ValidationReport.to_dict()`, versioned by `schema_version` and pinned by
+`docs/command_schema.json` (tests/test_output_schema.py).
+
+Stop, pause and cancel accept lower speech confidence (0.40) than deploy/resume (0.55)
 because stopping is always the safe direction.
 
 ### Correction semantics

@@ -21,7 +21,7 @@ Everything runs on your PC. After the one-time model download, no audio or text 
    py -3.11 -m venv .venv
    .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python -m pytest -q            # 148 pass, 2 skipped (real-model tests, see below)
+   python -m pytest -q            # 171 pass, 2 skipped (real-model tests, see below)
    ```
 3. Download the speech model once (about 75 MB for `tiny.en`, 145 MB for `base.en`; needs internet this one time):
    ```powershell
@@ -65,7 +65,8 @@ Lower is faster but may cut slow speakers. See `royalevoice/config/settings.py` 
 - Corrections: "Valkyrie left bridge, **no**, right bridge", "wizard, **actually** musketeer, middle",
   "make that valkyrie", "... instead". A correction spoken on its own ("no, right bridge")
   becomes a `correct` command for the queue.
-- Controls: pause / hold on / wait; resume / continue; cancel / never mind / undo / cancel the hog.
+- Controls: pause / hold on / wait; **stop** / stop everything / emergency stop (pauses AND clears the queue);
+  resume / continue; cancel / never mind / undo / cancel the hog / stop the hog.
 
 Every command gets a verdict. Only `executable` ones are ever acted on:
 ambiguous ("hog at the bridge"), unknown ("drop banana"), impossible ("musketeer on their king
@@ -99,5 +100,7 @@ This path has unit tests with a fake client only; it has not been run against th
 ## Docs
 - docs/ARCHITECTURE.md — modules and data flow
 - docs/PHASE1_REPORT.md — files, dependencies, test results, measured latency
+- docs/PHASE1_AUDIT.md — requirement-by-requirement audit
+- docs/command_schema.json — JSON Schema of the command output (the Phase 2 contract)
 - docs/MASTER_SPEC.md — the project brief
 - CLAUDE.md — rules for future development phases

@@ -10,8 +10,12 @@ DEPLOY_VERBS = frozenset(
 # Phrases (normalised) mapped to control intents. Longest phrase wins.
 PAUSE_PHRASES = (
     "pause", "pause it", "pause everything", "pause the queue", "pause queue",
-    "hold on", "hold up", "hold it", "hold everything", "stop", "stop it", "stop everything",
-    "stop playing", "wait a second", "wait a sec", "one sec", "one second",
+    "hold on", "hold up", "hold it", "hold everything", "wait a second", "wait a sec", "one sec", "one second",
+)
+# Emergency stop: halts AND drops everything queued.
+STOP_PHRASES = (
+    "stop", "stop it", "stop everything", "stop playing", "stop all", "emergency stop", "full stop",
+    "stop stop", "halt",
 )
 RESUME_PHRASES = (
     "resume", "continue", "unpause", "carry on", "go on", "keep going", "start again",
@@ -60,7 +64,7 @@ GENERIC_CARD_WORDS = frozenset({"the", "royal", "mega", "baby", "spear", "electr
 # ("undo" must not become "Tornado").
 CONTROL_WORDS = frozenset(
     w
-    for group in (PAUSE_PHRASES, RESUME_PHRASES, CANCEL_PHRASES, CORRECTION_PREFIXES, CORRECTION_SUFFIXES)
+    for group in (PAUSE_PHRASES, STOP_PHRASES, RESUME_PHRASES, CANCEL_PHRASES, CORRECTION_PREFIXES, CORRECTION_SUFFIXES)
     for p in group
     for w in p.split()
 ) | frozenset({"cancel", "last", "everything", "all", "previous", "then", "and", "after", "next"})

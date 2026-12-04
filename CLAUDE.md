@@ -14,6 +14,8 @@ Read this before changing anything. The master spec lives in docs/MASTER_SPEC.md
 - Pause and Cancel are high priority (validator PRIORITY table, engine applies them first).
 - Don't claim mocked features are real. Tests that use fakes say so.
 - Keep modules independent; talk through `royalevoice/models.py` dataclasses.
+- The JSON command output is a contract: change docs/command_schema.json and bump
+  SCHEMA_VERSION together, and keep tests/test_output_schema.py green.
 
 ## Layout
 royalevoice/config        card catalogue (cards.json), positions (positions.json), Settings

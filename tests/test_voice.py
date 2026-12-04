@@ -258,3 +258,13 @@ def test_latency_tracker_export(tmp_path):
     assert s["count"] == 5 and s["asr_ms"]["p50"] == 102
     assert t.export(tmp_path / "l.csv").read_text().startswith("utterance_s")
     assert json.loads(t.export(tmp_path / "l.json").read_text())["summary"]["count"] == 5
+
+
+def test_engine_stop_pauses(parser, validator):
+    audio = np.concatenate([noise(0.5), tone(0.6), noise(1.0)])
+    eng, rec, results = _engine(audio, ["stop"], parser, validator)
+    eng.start()
+    assert eng.wait_until_idle(10)
+    eng.stop()
+    assert results[0].paused is True
+    assert results[0].dispatch[0].command.action.value == "stop"

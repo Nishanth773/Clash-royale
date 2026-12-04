@@ -29,6 +29,7 @@ from .vocabulary import (
     DEPLOY_VERBS,
     INLINE_CORRECTION_MARKERS,
     PAUSE_PHRASES,
+    STOP_PHRASES,
     RESUME_PHRASES,
     SEPARATORS,
 )
@@ -42,6 +43,7 @@ def _phrases(items) -> list[tuple[str, ...]]:
 
 
 _PAUSE = _phrases(PAUSE_PHRASES)
+_STOP = _phrases(STOP_PHRASES)
 _RESUME = _phrases(RESUME_PHRASES)
 _CANCEL = _phrases(CANCEL_PHRASES)
 _CORR_PREFIX = _phrases(CORRECTION_PREFIXES)
@@ -309,6 +311,9 @@ class IntentParser:
         for phrase in _RESUME:  # check resume before pause: "unpause" contains no pause token but be explicit
             if _contains(tokens, phrase) >= 0:
                 return Command(Action.RESUME, source_text=source, asr_confidence=asr)
+        for phrase in _STOP:
+            if _contains(tokens, phrase) >= 0:
+                return Command(Action.STOP, scope="all", source_text=source, asr_confidence=asr)
         for phrase in _PAUSE:
             if _contains(tokens, phrase) >= 0:
                 return Command(Action.PAUSE, source_text=source, asr_confidence=asr)
