@@ -274,6 +274,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     from .phase2_cli import add_phase2_commands  # Phase 2: simulator, vision, assist
 
     add_phase2_commands(sub)
+    from .phase3_cli import add_phase3_commands  # Phase 3: run (recommend / --execute), window-check
+
+    add_phase3_commands(sub)
     return p
 
 

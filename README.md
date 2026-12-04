@@ -6,8 +6,12 @@ Offline voice command engine for a Clash Royale assistant.
   intent parsing, aliases and validation.
 - **Phase 2**: a project-owned **training simulator** plus computer vision that reads the
   simulator's rendered screen (cards, elixir, arena) into a `GameState`, and checks Phase 1
-  commands against it. **Recommendations only: nothing is clicked, tapped or deployed.**
-- Queue, execution and HUD come in later phases.
+  commands against it. Recommendations only.
+- **Phase 3**: optional **execution in the training simulator**. A spoken command is
+  validated on a fresh GameState, the card is played with the mouse in the window titled
+  exactly "RoyaleVoice Training Simulator", and vision confirms it. **Off by default**
+  (`run --execute`). Never connects to, or sends input to, the original game.
+- HUD comes in a later phase.
 
 > **The training simulator is not Clash Royale.** It is an original, Clash Royale-inspired
 > practice arena written for this project (`royalevoice/simulator/`). All of its graphics,
@@ -31,7 +35,7 @@ Everything runs on your PC. After the one-time model download, no audio or text 
    py -3.11 -m venv .venv
    .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python -m pytest -q            # 252 pass, 3-4 skipped (real-model tests; live-simulator tests need a display)
+   python -m pytest -q            # about 290 pass; real-model and live-display tests skip
    ```
 3. Download the speech model once (about 75 MB for `tiny.en`, 145 MB for `base.en`; needs internet this one time):
    ```powershell
@@ -114,6 +118,39 @@ real simulator and capture the screen; they run on a desktop and skip on a headl
 
 Details: [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md), [docs/PHASE3_INTEGRATION_GUIDE.md](docs/PHASE3_INTEGRATION_GUIDE.md).
 
+## Phase 3: voice-controlled execution in the training simulator
+
+Open the simulator first (`python -m royalevoice simulator`), then in a second terminal:
+
+```powershell
+python -m royalevoice window-check                    # finds the simulator window; sends no input
+python -m royalevoice run                             # Mode A: typed commands -> recommendations, no clicks
+python -m royalevoice run --execute                   # Mode B: typed commands are PLAYED in the simulator
+python -m royalevoice run --execute --voice           # Mode B with the microphone (typing still works)
+python -m royalevoice run --execute --once "Knight left bridge and Fireball right bridge"
+```
+
+What happens for each card: Phase 1 parses the phrase, then for every deploy, in Phase 1's
+dispatch order, the latest GameState (captured after the previous play) is validated again
+(connected, gameplay, under 1 s old, card in hand and recognised, elixir, position). The
+simulator window is re-checked (exact title, point inside it, nothing covering it, active
+window). Then the card slot is clicked, then the target. Vision must see the slot change
+within `confirm_timeout_s` (default 2.5 s), otherwise the result is `confirmation_timeout`
+and nothing is retried.
+
+Say or type **stop** (halt now, drop the queue), **cancel** / **cancel the fireball**,
+**pause**, **resume**. Ctrl+C also stops. If the microphone or voice engine fails, execution
+stops and stays stopped until you say or type *resume*.
+
+Your mouse pointer really moves while a card is played. Keep the simulator window visible,
+and don't move it while you speak. Every action is logged to `logs/execution.jsonl`.
+Settings: `execution.json` next to `settings.json`, see `royalevoice/execution/config.py`. It can
+raise thresholds but never lower Phase 2's.
+
+On Windows, if Windows refuses to bring the simulator forward, the action is refused with
+`window_not_foreground`. Click the simulator once and try again. Display scaling (DPI) is
+handled; a mismatch is refused with `cursor_mismatch`. See [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md).
+
 ## What it understands
 
 - Cards: 47 cards incl. Valkyrie, Hog Rider, Fireball, Skeleton Army, Musketeer, Mini P.E.K.K.A,
@@ -165,6 +202,8 @@ This path has unit tests with a fake client only; it has not been run against th
 - docs/command_schema.json — JSON Schema of the command output (the Phase 2 contract)
 - docs/PHASE2_REPORT.md — Phase 2 completion report, acceptance criteria, test and performance results
 - docs/PHASE3_INTEGRATION_GUIDE.md — what Phase 3 builds on and the rules it must keep
+- docs/phase3_implementation_plan.md — Phase 3 plan written before coding
+- docs/PHASE3_REPORT.md — Phase 3 architecture, test results, Windows notes, limitations
 - docs/perf/*.json — raw Phase 2 performance runs
 - docs/MASTER_SPEC.md — the project brief
 - CLAUDE.md — rules for future development phases

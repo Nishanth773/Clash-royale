@@ -88,8 +88,10 @@ def _find_window_win32(title: str) -> Optional[Rect]:
 
 
 def _find_window_xdotool(title: str) -> Optional[Rect]:
-    out = subprocess.run(["xdotool", "search", "--name", title], capture_output=True, text=True, timeout=2)
-    ids = out.stdout.split()
+    run = lambda *a: subprocess.run(["xdotool", *a], capture_output=True, text=True, timeout=2).stdout  # noqa: E731
+    ids = run("search", "--name", title).split()
+    if not ids:  # "--name" misses SDL windows on some X servers: list by class, compare titles exactly
+        ids = [w for w in run("search", "--classname", ".").split() if run("getwindowname", w).rstrip("\n") == title]
     if not ids:
         return None
     geo = subprocess.run(["xdotool", "getwindowgeometry", "--shell", ids[-1]], capture_output=True, text=True, timeout=2)

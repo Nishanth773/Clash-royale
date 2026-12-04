@@ -1,4 +1,4 @@
-# Architecture (Phases 1 and 2)
+# Architecture (Phases 1 to 3)
 
 ```
  microphone ──► MicrophoneSource ─┐          (PortAudio callback thread: copy only)
@@ -95,3 +95,27 @@ normalised form plus optional per-position overrides.
 Separation from the simulator: the simulator is only a separate window. Runtime vision,
 game and integration code never imports it; the simulator's `ground_truth()` is used only by
 tests to check what vision reported.
+
+
+# Phase 3: execution in the training simulator
+
+```
+VoiceEngine (Phase 1) ──EngineResult──> Runtime.on_voice_result        (speech thread, never blocks)
+typed text ──CommandPipeline.interpret──> Runtime.handle_text
+        │ commands_from_phase1(report)   (dispatch order: stop 110, pause/cancel 100, resume 90, correct 50, deploy 0)
+        ├─ controls ──> ActionExecutor.stop / cancel / pause / resume   (immediately)
+        └─ deploys ──> ActionExecutor.submit: plan = GameStateValidator.evaluate_all (projected elixir/hand)
+                         queue of PlannedAction (unique ids)
+ActionExecutor thread, per action:
+  emergency flags → VisualConfirmer.wait_fresh (frame newer than last action)
+  → GameStateValidator.evaluate on that snapshot → window still where the frame says
+  → SimulatorAdapter.play(slot centre, target screen_x/y) — exact window, inside, uncovered, foreground,
+    cursor really there — before each of the 2 clicks; flags checked between them
+  → VisualConfirmer.confirm_play (CardTracker change in that slot, frame after the click)
+  → ExecutionLogger (JSONL)
+VisionService (Phase 2) keeps publishing GameState on its own thread; confirmation waits on a
+store listener, so vision is never blocked.
+```
+
+Mode A (`run`, `assist`) builds no executor and no input backend. Mode B (`run --execute`)
+is the only path that can send input, and only to the training simulator.

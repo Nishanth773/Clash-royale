@@ -1,0 +1,20 @@
+{
+  "actions": 12,
+  "executed": 12,
+  "confirmed": 12,
+  "rejected_or_other": [],
+  "command_to_place_click_ms": {
+    "p50": 414.2,
+    "max": 444.9
+  },
+  "select_to_place_ms": {
+    "p50": 212.5,
+    "max": 219.1
+  },
+  "place_click_to_visual_confirmation_ms": {
+    "p50": 30.4,
+    "max": 81.7
+  },
+  "capture_fps": 15,
+  "machine": "Linux x86_64 4 vCPU, Xvfb, xdotool, MSS window capture"
+}

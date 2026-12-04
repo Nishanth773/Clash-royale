@@ -3,7 +3,8 @@
     python -m royalevoice simulator [--width 540 --height 960] [--deck "Knight,Valkyrie,..."]
 
 Controls (a person plays; nothing here is automated):
-  1-4      select a card        click arena   play the selected card there
+  1-4      select a card (toggle)   click card   select it   right-click   clear selection
+  click arena   play the selected card there
   Shift+1..4  play that card immediately in the middle of your side
   SPACE    start / stop         R             reset
   S        save screenshot + ground-truth JSON (for offline vision tests)
@@ -34,6 +35,24 @@ def save_screenshot(surface, game: SimulatorGame, folder: str) -> Path:
     pygame.image.save(surface, str(png))
     png.with_suffix(".json").write_text(json.dumps(game.ground_truth(), indent=2))
     return png
+
+
+def handle_click(game: SimulatorGame, renderer, window_size, pos, button: int) -> None:
+    """Mouse controls. Left click on a card selects it (always selects; keys 1-4 toggle),
+    left click in the arena plays the selected card there, right click clears the selection."""
+    if button == 3:
+        game.selected = None
+        return
+    if button != 1:
+        return
+    lx, ly = renderer.to_logical(window_size, *pos)
+    ax, ay, aw, ah = C.ARENA
+    for i, (sx, sy, sw, sh) in enumerate(C.CARD_SLOTS):
+        if sx <= lx <= sx + sw and sy <= ly <= sy + sh:
+            game.selected = i
+            return
+    if game.selected is not None and ax <= lx <= ax + aw and ay <= ly <= ay + ah:
+        game.play(game.selected, lx, ly)
 
 
 def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] = None) -> int:
@@ -75,16 +94,8 @@ def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] =
                         game.play(slot)
                     else:
                         game.select(slot)
-            elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
-                lx, ly = renderer.to_logical(screen.get_size(), *ev.pos)
-                ax, ay, aw, ah = C.ARENA
-                for i, (sx, sy, sw, sh) in enumerate(C.CARD_SLOTS):
-                    if sx <= lx <= sx + sw and sy <= ly <= sy + sh:
-                        game.select(i)
-                        break
-                else:
-                    if game.selected is not None and ax <= lx <= ax + aw and ay <= ly <= ay + ah:
-                        game.play(game.selected, lx, ly)
+            elif ev.type == pygame.MOUSEBUTTONDOWN:
+                handle_click(game, renderer, screen.get_size(), ev.pos, ev.button)
         game.tick(dt)
         renderer.draw(screen, game)
         pygame.display.flip()
