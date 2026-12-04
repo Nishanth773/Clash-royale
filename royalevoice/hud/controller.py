@@ -25,6 +25,7 @@ from ..config import Settings, load_catalog
 from ..execution.config import ExecutionConfig
 from ..execution.runtime import Runtime
 from ..game.game_state import GameState, GameStateStore
+from ..targets import ORIGINAL, SIMULATOR, GameTarget, get_target, observe_state
 from ..vision.calibration import Calibration
 from ..vision.pipeline import VisionPipeline, VisionService
 from ..vision.screen_capture import Frame, ScreenCapture
@@ -47,6 +48,7 @@ class HudPreferences:
     show_overlay: bool = True
     show_performance: bool = True
     history_limit: int = 200
+    game_target: str = "simulator"  # Phase 5: "simulator" or "original" (original = read-only)
 
     @classmethod
     def load(cls, path: Path) -> "HudPreferences":
@@ -65,13 +67,19 @@ class HudPipeline(VisionPipeline):
     """The normal vision pipeline; it also keeps the frame it just analysed, so the preview
     shows exactly the pixels the GameState came from (no second pipeline, no extra capture)."""
 
-    def __init__(self, *a, **kw) -> None:
+    def __init__(self, *a, observe_only: bool = False, **kw) -> None:
         super().__init__(*a, **kw)
         self._frame_lock = threading.Lock()
         self.last_frame: Optional[Frame] = None
+        # Phase 5: original-game frames before Stage B calibration: capture and preview only,
+        # nothing recognised (simulator templates/colours are never applied to real-game pixels)
+        self.observe_only = observe_only
 
     def process(self, frame: Frame, capture_errors_in_row: int = 0) -> GameState:
-        st = super().process(frame, capture_errors_in_row)
+        if self.observe_only:
+            st = observe_state(frame, capture_errors_in_row)
+        else:
+            st = super().process(frame, capture_errors_in_row)
         with self._frame_lock:
             self.last_frame = frame
         return st
@@ -91,7 +99,9 @@ class AppController:
         self.user_dir = Path(user_dir or self.settings.user_dir)
         self.exec_cfg = exec_config or ExecutionConfig.load(self.user_dir / "execution.json")
         self.prefs = prefs or HudPreferences.load(self.user_dir / "hud.json")
-        self._source_factory = source_factory or self._default_source
+        self._source_factory = source_factory
+        self.target: GameTarget = get_target(self.prefs.game_target)
+        self.source = None
         self._adapter = adapter
         self._recognizer_factory = recognizer_factory or self._default_recognizer
         self._audio_factory = audio_source_factory or self._default_audio
@@ -115,15 +125,18 @@ class AppController:
         self.started = False
 
     # ================================================================ startup
-    def start(self) -> None:
+    def start(self, launch: bool = True) -> None:
         """1 config (already loaded) 2 services 3 vision 4 simulator 5 voice (on request)."""
         self.events.put(("status", "starting"))
+        self.target = get_target(self.prefs.game_target)
         self.store = GameStateStore()
         self.store.add_listener(self.metrics.on_state)
-        self.pipeline = HudPipeline(Calibration.load())
-        self.vision = VisionService(ScreenCapture(self._source_factory(), fps=self.prefs.capture_fps),
-                                    self.pipeline, self.store)
+        self.pipeline = HudPipeline(Calibration.load(), observe_only=self.target.key == ORIGINAL)
+        self.source = (self._source_factory or self._default_source)()
+        self.vision = VisionService(ScreenCapture(self.source, fps=self.prefs.capture_fps), self.pipeline, self.store)
         self.exec_cfg.enabled = bool(self.prefs.execution_on_launch or self.exec_cfg.enabled)
+        if not self.target.execution_allowed:  # original game: recommendations only, never an executor
+            self.exec_cfg.enabled = False
         try:
             self.runtime = Runtime(build_pipeline(self.settings), self.store, self.vision, self.exec_cfg,
                                    adapter=self._adapter, echo=self._on_record)
@@ -132,15 +145,45 @@ class AppController:
             self.exec_cfg.enabled = False
             self.runtime = Runtime(build_pipeline(self.settings), self.store, self.vision, self.exec_cfg,
                                    echo=self._on_record)
-        if self.prefs.open_simulator_on_launch:
+        if launch and self.prefs.open_simulator_on_launch and self.target.key == SIMULATOR:
             self.open_simulator()
         if self.prefs.start_vision_on_launch:
             self.runtime.start(wait_for_state_s=0)
         self._accepting = True
         self.started = True
         self.events.put(("status", "running"))
-        if self.prefs.start_listening_on_launch:
+        if launch and self.prefs.start_listening_on_launch:
             self.start_listening()
+
+    def switch_target(self, key: str) -> str:
+        """Switch between the training simulator and the original game. Voice, vision and the
+        runtime are stopped and rebuilt for the new target; history is kept."""
+        new = get_target(key)
+        if self.started and new.key == self.target.key:
+            return self.target.key
+        self.stop_listening()
+        if self.runtime:
+            self.runtime.stop()
+        self.prefs.game_target = new.key
+        self.exec_cfg.enabled = False  # never carry execution over to another target
+        was = self.prefs.execution_on_launch
+        self.prefs.execution_on_launch = False
+        try:
+            self.start(launch=False)
+        finally:
+            self.prefs.execution_on_launch = was
+        self.events.put(("target", new.key))
+        return new.key
+
+    def target_status(self) -> dict:
+        """What the header shows about the selected game target."""
+        sel = getattr(self.source, "selection", None)
+        d = {"target": self.target.key, "label": self.target.label,
+             "execution_allowed": self.target.execution_allowed, "execution_note": self.target.execution_note}
+        if self.target.key == ORIGINAL:
+            d["window"] = sel.to_dict() if sel is not None else {"status": "searching", "message": "looking for the "
+                                                                                              "game window"}
+        return d
 
     def start_vision(self) -> None:
         if self.runtime and not self.runtime._started:
@@ -152,6 +195,12 @@ class AppController:
                     and self.vision._thread.is_alive())
 
     def _default_source(self):
+        if self.target.key == ORIGINAL:
+            from ..targets.original import OriginalGameFinder, OriginalGameSource
+
+            import os
+
+            return OriginalGameSource(OriginalGameFinder(own_pid=os.getpid()))
         from ..vision.screen_capture import MSSSource
 
         return MSSSource()
@@ -237,6 +286,10 @@ class AppController:
             self.runtime.executor.cancel(scope)
 
     def set_execution(self, enabled: bool) -> str:
+        if enabled and not self.target.execution_allowed:
+            self.events.put(("error", self.target.execution_note))
+            self.events.put(("mode", self.runtime.mode))
+            return self.runtime.mode
         try:
             mode = self.runtime.set_execution(enabled)
         except Exception as e:

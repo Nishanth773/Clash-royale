@@ -10,6 +10,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="royalevoice hud", description="RoyaleVoice AI desktop app")
     ap.add_argument("--execute", action="store_true", help="start with execution in the simulator switched on")
     ap.add_argument("--open-simulator", action="store_true", help="also open the training simulator")
+    ap.add_argument("--target", choices=("simulator", "original"),
+                    help="game to watch: the training simulator (default) or the original Clash Royale "
+                         "(read-only: recommendations, no input)")
     ap.add_argument("--screenshot", help="(testing) save a screenshot of the window after --seconds and quit")
     ap.add_argument("--seconds", type=float, default=0, help="(testing) close the app after N seconds")
     a = ap.parse_args(argv)
@@ -32,6 +35,9 @@ def main(argv=None) -> int:
     c = AppController()
     if a.execute:
         c.prefs.execution_on_launch = True
+    if a.target:
+        c.prefs.game_target = a.target
+        c.target = __import__("royalevoice.targets", fromlist=["get_target"]).get_target(a.target)
     if a.open_simulator:
         c.prefs.open_simulator_on_launch = True
     c.start()

@@ -167,3 +167,42 @@ def test_close_shuts_everything_down(qapp, ui):
     rep = w.shutdown_report
     assert rep["threads_left"] == [] and "executor and vision stopped" in rep["steps"]
     assert not c.vision_running and not c.started
+
+
+def test_game_target_selector_original_is_read_only(qapp, tmp_path):
+    """Phase 5: switching the header's Game box to Original Clash Royale (fake window list and
+    synthetic pixels here; not real-game evidence)."""
+    import numpy as np
+
+    from royalevoice.hud.window import MainWindow
+    from royalevoice.targets.original import OriginalGameFinder, OriginalGameSource
+    from royalevoice.targets.windows_enum import WindowRecord
+    from royalevoice.vision.geometry import Rect
+
+    sim = VirtualSimulator()
+    rng = np.random.default_rng(0)
+    gw = WindowRecord("10", "Clash Royale", "crosvm.exe", 1, None, Rect(0, 0, 600, 1000), Rect(0, 0, 600, 1000))
+    game = OriginalGameSource(OriginalGameFinder(lister=lambda: [gw]),
+                              grabber=lambda r: rng.integers(0, 255, (r.h, r.w, 3), np.uint8),
+                              top_window_at=lambda x, y: "10")
+    c = AppController(Settings(user_dir=str(tmp_path)), ExecutionConfig(log_path=str(tmp_path / "x.jsonl")),
+                      HudPreferences(execution_on_launch=True, capture_fps=20),
+                      source_factory=lambda: sim if c.prefs.game_target == "simulator" else game,
+                      adapter=SimulatorAdapter(sim.backend, input_delay_s=0.05), user_dir=tmp_path)
+    c.start()
+    w = MainWindow(c)
+    w.show()
+    try:
+        assert pump(qapp, lambda: w.exec_toggle.text() == "Execution: on" and w.exec_toggle.isEnabled())
+        w.target_box.setCurrentIndex(w.target_box.findData("original"))
+        assert pump(qapp, lambda: w.sim_badge_title.text() == "Clash Royale" and w.sim_badge.text() == "connected")
+        assert not w.exec_toggle.isEnabled() and w.exec_toggle.text() == "Execution: off"
+        assert w.preview_panel.title.text() == "LIVE ORIGINAL GAME"
+        assert "Terms of Service" in w.exec_state.text()
+        assert pump(qapp, lambda: w.card_tiles[0].name.text() == "—")  # nothing recognised: no invented cards
+        w.target_box.setCurrentIndex(w.target_box.findData("simulator"))
+        assert pump(qapp, lambda: w.hand_badge.text() == "4 recognised")
+        assert w.exec_toggle.isEnabled() and c.mode == "recommend"
+    finally:
+        w.close()
+    assert w.shutdown_report["threads_left"] == []

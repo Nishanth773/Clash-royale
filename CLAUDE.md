@@ -30,6 +30,7 @@ royalevoice/game          GameState, GameStateStore (thread-safe), connection st
 royalevoice/integration   Phase 1 report -> commands -> GameStateValidator -> recommendations (execute=false)
 royalevoice/assets        card + digit reference images (regenerate: vision templates --from-renderer)
 royalevoice/execution     Phase 3: SimulatorAdapter (exact window, input), ActionExecutor, VisualConfirmer, Runtime
+royalevoice/targets       Phase 5 game targets: simulator | original (read-only window finder + capture)
 royalevoice/hud           Phase 4 desktop app: AppController (no Qt) + PySide6 MainWindow, history, metrics
 
 ## Phase 2 rules
@@ -55,6 +56,14 @@ royalevoice/hud           Phase 4 desktop app: AppController (no Qt) + PySide6 M
 - A command is shown "completed" only after executor confirmation == "confirmed".
 - Metrics are measured values or None (shown N/A). Never placeholder numbers.
 - hud/ must not import input APIs, ADB or royalevoice.simulator (test enforces it).
+
+## Phase 5 rules
+- The ORIGINAL Clash Royale is a read-only target: window lookup, screen capture, vision,
+  recommendations. No input path (Supercell ToS 1.1 forbids automation software/bots).
+  royalevoice/targets must not import execution or any input API (test enforces it).
+- Never apply simulator templates/colours to real-game frames; until calibrated, everything is Unknown.
+- Real-game card templates are Supercell artwork: keep them in the user folder, never commit them.
+- Don't claim anything about the real game from fakes; real-game results come from the user's PC.
 
 ## Workflow per phase
 1. Read this file, docs/ARCHITECTURE.md and the relevant modules.

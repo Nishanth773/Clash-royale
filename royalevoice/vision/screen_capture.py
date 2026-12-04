@@ -300,7 +300,8 @@ class ScreenCapture:
             except Exception as e:
                 self.errors += 1
                 self.last_error = str(e)
-                log.warning("capture error #%d: %s", self.errors, e)
+                if self.errors <= 3 or self.errors % 100 == 0:  # don't flood the console while waiting
+                    log.warning("capture error #%d: %s", self.errors, e)
                 time.sleep(min(1.0, 0.05 * self.errors))
             next_t += 1.0 / self.fps
             delay = next_t - time.perf_counter()

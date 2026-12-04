@@ -31,6 +31,7 @@ class CardSlotState:
 class GameState:
     # connection
     connection: str = "disconnected"  # connected | no_window | no_gameplay | stale | disconnected
+    target: str = "simulator"  # simulator | original (Phase 5: which game the frames come from)
     capture_source: str = ""  # window | monitor | region | file:... | array
     screen_resolution: Optional[tuple[int, int]] = None  # size of the captured frame
     capture_origin: tuple[int, int] = (0, 0)  # desktop position of frame pixel (0, 0)
@@ -82,6 +83,7 @@ class GameState:
     def to_dict(self) -> dict:
         r = lambda v: None if v is None else round(v, 3)  # noqa: E731
         return {
+            "target": self.target,
             "connection": self.connection, "connected": self.connected, "capture_source": self.capture_source,
             "screen_resolution": list(self.screen_resolution) if self.screen_resolution else None,
             "capture_origin": list(self.capture_origin), "screen_status": self.screen_status,

@@ -54,6 +54,10 @@ class Badge(QLabel):
                            f" font-size: 11px; font-weight: 600; background: transparent; }}")
 
 
+EXEC_TOOLTIP = ("Off: commands are checked and shown as recommendations only.\n"
+                "On: valid commands are played in the RoyaleVoice Training Simulator window.")
+
+
 class Panel(QFrame):
     def __init__(self, title: str, right: Optional[QWidget] = None) -> None:
         super().__init__()
@@ -62,7 +66,8 @@ class Panel(QFrame):
         self.body.setContentsMargins(14, 12, 14, 14)
         self.body.setSpacing(8)
         head = QHBoxLayout()
-        head.addWidget(label(title.upper(), "panelTitle"))
+        self.title = label(title.upper(), "panelTitle")
+        head.addWidget(self.title)
         head.addStretch(1)
         if right is not None:
             head.addWidget(right)
@@ -203,7 +208,7 @@ class MainWindow(QMainWindow):
         brand = QVBoxLayout()
         brand.setSpacing(0)
         brand.addWidget(label("RoyaleVoice AI", "brand"))
-        brand.addWidget(label("Voice assistant for the RoyaleVoice Training Simulator", "brandSub"))
+        brand.addWidget(label("Voice assistant for Clash Royale practice", "brandSub"))
         lay.addLayout(brand)
         lay.addSpacing(18)
         self.nav_dash = QPushButton("Dashboard")
@@ -217,21 +222,34 @@ class MainWindow(QMainWindow):
         self.nav_dash.setChecked(True)
         grp.idClicked.connect(lambda i: self.pages.setCurrentIndex(i))
         lay.addStretch(1)
+        # Phase 5: which game the app watches. The original game is read-only (recommendations).
+        tcol = QVBoxLayout()
+        tcol.setSpacing(2)
+        tcol.addWidget(label("Game", "faint"))
+        self.target_box = QComboBox()
+        self.target_box.addItem("Training Simulator", "simulator")
+        self.target_box.addItem("Original Clash Royale", "original")
+        self.target_box.setCurrentIndex(max(0, self.target_box.findData(self.c.target.key)))
+        self.target_box.setToolTip("Training Simulator: commands can be played for you (Execution switch).\n"
+                                   "Original Clash Royale: watch and recommend only; you play the cards.")
+        self.target_box.currentIndexChanged.connect(self._switch_target)
+        tcol.addWidget(self.target_box)
+        lay.addLayout(tcol)
         self.app_badge = Badge("starting", "starting")
         self.sim_badge = Badge("simulator: …", "off")
         self.mic_badge = Badge("mic off", "off")
-        for txt, b in (("App", self.app_badge), ("Simulator", self.sim_badge), ("Microphone", self.mic_badge)):
+        self.sim_badge_title = label("Simulator", "faint")
+        for txt, b in (("App", self.app_badge), (None, self.sim_badge), ("Microphone", self.mic_badge)):
             col = QVBoxLayout()
             col.setSpacing(2)
-            col.addWidget(label(txt, "faint"))
+            col.addWidget(label(txt, "faint") if txt else self.sim_badge_title)
             col.addWidget(b)
             lay.addLayout(col)
         lay.addSpacing(10)
         self.exec_toggle = QPushButton("Execution: off")
         self.exec_toggle.setObjectName("toggle")
         self.exec_toggle.setCheckable(True)
-        self.exec_toggle.setToolTip("Off: commands are checked and shown as recommendations only.\n"
-                                    "On: valid commands are played in the RoyaleVoice Training Simulator window.")
+        self.exec_toggle.setToolTip(EXEC_TOOLTIP)
         self.exec_toggle.clicked.connect(self._toggle_execution)
         lay.addWidget(self.exec_toggle)
         settings = QPushButton("Settings")
@@ -278,6 +296,7 @@ class MainWindow(QMainWindow):
         self.overlay_box = QCheckBox("Overlay")
         self.overlay_box.setChecked(self.c.prefs.show_overlay)
         p = Panel("Live simulator", self.overlay_box)
+        self.preview_panel = p
         self.preview = PreviewWidget()
         self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.overlay_box.toggled.connect(lambda v: setattr(self.preview, "show_overlay", v))
@@ -431,7 +450,7 @@ class MainWindow(QMainWindow):
         self.exec_rows.setSpacing(4)
         p.body.addLayout(self.exec_rows)
         p.body.addStretch(1)
-        self.exec_state = label("", "faint")
+        self.exec_state = label("", "faint", wrap=True)
         p.body.addWidget(self.exec_state)
         ctl = QHBoxLayout()
         self.stop_btn = QPushButton("STOP")
@@ -647,7 +666,19 @@ class MainWindow(QMainWindow):
         if t and self.c.submit_text(t):
             self.text_in.clear()
 
+    def _switch_target(self, _i: int) -> None:
+        key = self.target_box.currentData()
+        if key == self.c.target.key:
+            return
+        self.c.switch_target(key)
+        self._last_frame_index = -1
+        self._history_version = -1
+
     def _toggle_execution(self, on: bool) -> None:
+        if on and not self.c.target.execution_allowed:
+            self.exec_toggle.setChecked(False)
+            QMessageBox.information(self, "Execution not available", self.c.target.execution_note)
+            return
         if on:
             r = QMessageBox.question(
                 self, "Turn execution on?",
@@ -729,7 +760,21 @@ class MainWindow(QMainWindow):
     def _refresh_header(self, st) -> None:
         self.app_badge.set("running" if self.c.started else "stopped")
         conn = st.connection if self.c.vision_running else "vision off"
-        self.sim_badge.set(conn.replace("_", " "), conn if self.c.vision_running else "off")
+        ts = self.c.target_status()
+        original = ts["target"] == "original"
+        self.sim_badge_title.setText("Clash Royale" if original else "Simulator")
+        self.preview_panel.title.setText("LIVE ORIGINAL GAME" if original else "LIVE SIMULATOR")
+        win = ts.get("window") or {}
+        if original and win.get("status") not in (None, "ok") and conn != "connected":
+            conn = {"not_running": "not running", "minimised": "minimised", "ambiguous": "2+ windows",
+                    "too_small": "too small", "searching": "searching"}.get(win["status"], win["status"])
+            self.sim_badge.set(conn, "bad" if win["status"] != "searching" else "warn")
+        else:
+            self.sim_badge.set(conn.replace("_", " "), conn if self.c.vision_running else "off")
+        self.sim_badge.setToolTip(win.get("message", "") if original else "")
+        self.exec_toggle.setEnabled(ts["execution_allowed"])
+        self.exec_toggle.setToolTip(ts["execution_note"] or EXEC_TOOLTIP)
+        self.open_sim_btn.setVisible(not original)
         vs = self.c.voice_status
         self.mic_badge.set({"off": "mic off", "loading": "loading", "listening": "listening",
                             "error": "mic error"}[vs], vs)
@@ -744,6 +789,12 @@ class MainWindow(QMainWindow):
         fr = self.c.latest_frame()
         if fr is None:
             self.preview.set_frame(None, None)
+            if self.c.target.key == "original":
+                win = self.c.target_status().get("window") or {}
+                self.preview.message = win.get("message") or "Looking for the Clash Royale window."
+            else:
+                self.preview.message = "Waiting for the first captured frame. Open the training simulator to start."
+            self.preview.update()
             self.preview_info.setText("no frames captured yet")
             return
         if fr.index != self._last_frame_index:
@@ -850,7 +901,8 @@ class MainWindow(QMainWindow):
             self.exec_state.setText(f"{'PAUSED · ' if ex['paused'] else ''}{ex['pending']} pending"
                                     f"{' · working' if ex['busy'] else ''}")
         else:
-            self.exec_state.setText("Execution is off: commands are only checked against the screen.")
+            self.exec_state.setText(self.c.target.execution_note or
+                                    "Execution is off: commands are only checked against the screen.")
         for b in (self.stop_btn, self.pause_btn, self.resume_btn, self.cancel_btn):
             b.setEnabled(mode == "execute")
         p = self.c.history.latest()
