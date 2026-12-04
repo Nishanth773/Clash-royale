@@ -211,6 +211,10 @@ capture and real mouse input. It has **not** been run on Windows yet, and never 
 microphone or Whisper model (none in the build environment). See
 [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md).
 
+To check it on your PC: `python scripts/hud_live_audit.py --out audit.json` (simulator and app
+side by side; tests STOP / PAUSE / RESUME / CANCEL, stale state, CPU and memory with real
+input), then add `--real-voice --skip-safety` and speak when asked to test your microphone.
+
 ## What it understands
 
 - Cards: 47 cards incl. Valkyrie, Hog Rider, Fireball, Skeleton Army, Musketeer, Mini P.E.K.K.A,

@@ -158,3 +158,28 @@ def test_live_decoy_windows_never_receive_input(live):
     res = [r for r in _events(live, "action") + _events(live, "rejected") if r["card"] == "The Log"][-1]
     assert res["result"] == "refused" and res["failure_reason"] in ("window_covered", "window_not_foreground")
     assert clicks.read_text() == ""  # no click reached a decoy
+
+
+def test_live_stop_between_clicks_clears_selection(live):
+    """STOP after the card slot was clicked and before the target click: the card is not
+    placed and the selection is cleared with a right-click on the slot (real input)."""
+    import threading
+
+    live["adapter"].input_delay_s = 0.8  # a wide gap between "select card" and "place card"
+    st = _wait_elixir(live["store"], 3.2)
+    assert "Knight" in st.hand_names
+    t = threading.Thread(target=live["rt"].handle_text, args=("Knight left bridge",))
+    t.start()
+    deadline = time.time() + 10
+    while time.time() < deadline and not _events(live, "executing"):
+        time.sleep(0.01)
+    time.sleep(0.3)  # the slot has been clicked; the target click is still ~0.5 s away
+    live["rt"].handle_text("stop")
+    t.join(10)
+    assert live["rt"].wait_idle(10)
+    act = _events(live, "action")[-1]
+    assert act["result"] == "aborted" and act["failure_reason"] == "stop", act
+    clicks = [c["what"] for c in act["execution"]["clicks"]]
+    assert clicks == ["select_card", "clear_selection"], clicks
+    time.sleep(1.0)
+    assert "Knight" in live["store"].snapshot().hand_names  # never placed

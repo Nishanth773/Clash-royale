@@ -1,0 +1,252 @@
+{
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpu_count": 4,
+  "cpu": "x86_64",
+  "checks": [
+    {
+      "check": "STOP during a play: card not placed, selection undone",
+      "ok": true,
+      "detail": {
+        "status": "cancelled",
+        "detail": "aborted by stop",
+        "hand_before": [
+          "The Log",
+          "Knight",
+          "Fireball",
+          "Musketeer"
+        ],
+        "hand_after": [
+          "The Log",
+          "Knight",
+          "Fireball",
+          "Musketeer"
+        ],
+        "paused_after_stop": true
+      }
+    },
+    {
+      "check": "after STOP nothing runs until RESUME; RESUME re-validates and plays",
+      "ok": true,
+      "detail": {
+        "held_while_stopped": true,
+        "after_resume": [
+          [
+            "Fireball",
+            "completed",
+            "valid"
+          ]
+        ]
+      }
+    },
+    {
+      "check": "PAUSE then CANCEL pending: nothing is played",
+      "ok": true,
+      "detail": {
+        "status": "cancelled",
+        "hand": [
+          "The Log",
+          "Knight",
+          "Valkyrie",
+          "Musketeer"
+        ]
+      }
+    },
+    {
+      "check": "stale GameState: rejected, no input",
+      "ok": true,
+      "detail": {
+        "result": [
+          [
+            "Knight",
+            "rejected",
+            "stale_state"
+          ]
+        ]
+      }
+    },
+    {
+      "check": "safety session shutdown leaves no worker threads",
+      "ok": true,
+      "detail": {
+        "steps": [
+          "stopped accepting commands",
+          "voice stopped",
+          "pending actions cancelled",
+          "executor and vision stopped"
+        ],
+        "threads_left": []
+      }
+    },
+    {
+      "check": "perf session shutdown leaves no worker threads",
+      "ok": true,
+      "detail": {
+        "steps": [
+          "stopped accepting commands",
+          "voice stopped",
+          "pending actions cancelled",
+          "executor and vision stopped"
+        ],
+        "threads_left": []
+      }
+    }
+  ],
+  "idle_vision_running": {
+    "resources": {
+      "app": {
+        "cpu_percent_of_one_core_mean": 55.4,
+        "cpu_percent_of_one_core_max": 65.9,
+        "rss_mb_mean": 281.6,
+        "rss_mb_max": 285.1,
+        "samples": 10
+      },
+      "simulator": {
+        "cpu_percent_of_one_core_mean": 32.2,
+        "cpu_percent_of_one_core_max": 34.0,
+        "rss_mb_mean": 153.6,
+        "rss_mb_max": 153.6,
+        "samples": 10
+      }
+    },
+    "vision_fps": 15.025807697241776
+  },
+  "commands": [
+    {
+      "text": "Knight left bridge",
+      "result": [
+        [
+          "Knight",
+          "completed",
+          "valid"
+        ]
+      ],
+      "metrics": {
+        "vision_fps": 14.995254627280689,
+        "capture_ms": 3.5207819998959167,
+        "vision_ms": 14.286904999949002,
+        "frame_to_state_ms": 14.584064483642578,
+        "card_confidence": 1.0,
+        "elixir_confidence": 0.9500097751617431,
+        "voice_asr_ms": null,
+        "voice_total_ms": null,
+        "validation_ms": 1.14,
+        "execution_ms": 398.91552925109863,
+        "confirmation_ms": 12.4
+      }
+    },
+    {
+      "text": "Fireball the right bridge",
+      "result": [
+        [
+          "Fireball",
+          "completed",
+          "valid"
+        ]
+      ],
+      "metrics": {
+        "vision_fps": 14.948189842394305,
+        "capture_ms": 3.2076940000251852,
+        "vision_ms": 26.578928999924756,
+        "frame_to_state_ms": 26.836633682250977,
+        "card_confidence": 1.0,
+        "elixir_confidence": 0.9821982383728027,
+        "voice_asr_ms": null,
+        "voice_total_ms": null,
+        "validation_ms": 0.69,
+        "execution_ms": 405.6360721588135,
+        "confirmation_ms": 17.1
+      }
+    },
+    {
+      "text": "The Log left bridge",
+      "result": [
+        [
+          "The Log",
+          "completed",
+          "valid"
+        ]
+      ],
+      "metrics": {
+        "vision_fps": 15.001530659019485,
+        "capture_ms": 4.805884000006699,
+        "vision_ms": 12.640361000080702,
+        "frame_to_state_ms": 12.91966438293457,
+        "card_confidence": 1.0,
+        "elixir_confidence": 0.952592134475708,
+        "voice_asr_ms": null,
+        "voice_total_ms": null,
+        "validation_ms": 2.23,
+        "execution_ms": 404.14881706237793,
+        "confirmation_ms": 15.3
+      }
+    }
+  ],
+  "voice": {
+    "recognizer": "scripted-fake",
+    "scripted_not_whisper": true,
+    "voice_status": "listening",
+    "voice_error": null,
+    "text": "Skeleton Army left bridge",
+    "result": [
+      [
+        "Skeleton Army",
+        "completed",
+        "valid"
+      ]
+    ],
+    "asr_ms": 0.0,
+    "speech_end_to_command_ms": 355.9
+  },
+  "active_commands": {
+    "resources": {
+      "app": {
+        "cpu_percent_of_one_core_mean": 67.2,
+        "cpu_percent_of_one_core_max": 83.9,
+        "rss_mb_mean": 286.2,
+        "rss_mb_max": 290.9,
+        "samples": 27
+      },
+      "simulator": {
+        "cpu_percent_of_one_core_mean": 35.9,
+        "cpu_percent_of_one_core_max": 39.9,
+        "rss_mb_mean": 153.7,
+        "rss_mb_max": 153.7,
+        "samples": 27
+      }
+    }
+  },
+  "metrics_last": {
+    "vision_fps": 14.9712771726189,
+    "capture_ms": 3.4326839999039294,
+    "vision_ms": 25.34096599993063,
+    "frame_to_state_ms": 25.68840980529785,
+    "card_confidence": 1.0,
+    "elixir_confidence": 0.9821982383728027,
+    "voice_asr_ms": 0.0,
+    "voice_total_ms": 355.9,
+    "validation_ms": 1.03,
+    "execution_ms": 407.6892137527466,
+    "confirmation_ms": 18.55
+  },
+  "latency_summary_ms": {
+    "capture_ms_last": 3.4326839999039294,
+    "vision_processing_ms_last": 25.34096599993063,
+    "validation_ms": [
+      1.14,
+      0.69,
+      2.23
+    ],
+    "command_to_card_placed_ms": [
+      398.91552925109863,
+      405.6360721588135,
+      404.14881706237793
+    ],
+    "placed_to_confirmed_ms": [
+      12.4,
+      17.1,
+      15.3
+    ]
+  },
+  "all_checks_passed": true
+}

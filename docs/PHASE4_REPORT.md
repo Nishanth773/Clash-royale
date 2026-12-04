@@ -1,8 +1,9 @@
 # Phase 4 report: desktop app and full system integration
 
-Status: **implemented and tested on Linux (X11)**. Two acceptance items can't be verified in
-this build environment: a real microphone with a real Whisper model, and Windows. They are
-listed under "Not verified" below. Phase 5 has not been started.
+Status after the final verification audit (section 16): **Implemented, platform verification
+pending.** Everything is tested on Linux (X11), including real input to the real simulator
+window. A real microphone with a real Whisper or Vosk model, and Windows, could not be tested
+in this environment and are pending. Phase 5 has not been started.
 
 ## 1. Summary
 
@@ -81,6 +82,10 @@ Valid (recommendation mode), Rejected, Executing and Cancelled.
 - `docs/PHASE4_REPORT.md`
 - `docs/perf/phase4_live_hud.json`
 - `docs/screenshots/*.png`
+- `scripts/hud_live_audit.py`: a live audit you can rerun on any PC, including Windows. It
+  runs the real app against the real simulator and covers STOP, PAUSE, RESUME, CANCEL, stale
+  state, CPU and memory, and optionally `--real-voice` with your microphone. It writes JSON.
+- `docs/perf/phase4_live_audit.json`
 
 ## 5. Files modified
 
@@ -101,6 +106,15 @@ Valid (recommendation mode), Rejected, Executing and Cancelled.
   sent. Nothing about it was loosened.
 - `royalevoice/execution/confirmation.py`: a timeout's evidence now includes the tracker's
   recent changes (diagnostics only).
+- `royalevoice/execution/windows.py` (**bug fix found by the final audit**, Linux only):
+  `XdotoolBackend.move` no longer calls `mousemove --sync` when the pointer is already at the
+  target. That call waits for a motion event that never comes. After STOP between the two
+  clicks, the right-click that clears the selection lands on the slot just clicked, so it hung
+  for the 3 s subprocess timeout and the action ended as `input_error` instead of `aborted`.
+  The card was never placed. The cursor position is still re-read and checked before every
+  press. New tests: `test_xdotool_move_to_the_current_position_does_not_wait_for_motion` and
+  the live `test_live_stop_between_clicks_clears_selection`. The live test fails without the
+  fix and passes with it.
 - `royalevoice/cli.py`: adds the `hud` subcommand.
 - `pyproject.toml`: adds the PySide6 dependency and the `royalevoice-hud` gui-script; version 0.4.0.
 - `requirements.txt`: adds PySide6.
@@ -160,8 +174,8 @@ PySide6 (Qt 6), LGPL. Reasons:
 
 - **Baseline before Phase 4:** 297 passed, 2 skipped.
 - **After Phase 4, `xvfb-run -a -s "-screen 0 2048x1080x24" python -m pytest -q`:**
-  - Python 3.13: **325 passed, 2 skipped** (94.8 s).
-  - Python 3.11: **325 passed, 2 skipped** (105.1 s).
+  - At delivery: **325 passed, 2 skipped** on Python 3.13 and on 3.11.
+  - After the final audit's fix (2 new tests): **327 passed, 0 failed, 2 skipped** on Python 3.13 (95.2 s) and on 3.11 (95.7 s).
   - The 2 skips are the Phase 1 real speech-model tests, which need ROYALEVOICE_WHISPER_MODEL or ROYALEVOICE_VOSK_MODEL.
 - **The 28 new tests cover:**
   - one store, one pipeline and one executor, including across mode switches;
@@ -226,6 +240,97 @@ python -m royalevoice hud --open-simulator --execute
 - `hud_with_simulator_desktop.png`: the whole screen with the app and the simulator side by side.
 - `hud_settings.png`: the Settings page.
 - `hud_no_simulator.png`: launched with no simulator open. It shows "no window" and N/A everywhere, not invented values.
+
+## 16. Final verification audit
+
+### Implemented and tested successfully (on Linux / X11 with Xvfb)
+
+**The app launches.**
+- `python -m royalevoice hud --seconds 4` exits 0.
+- With no simulator open, it shows "no window" and N/A everywhere.
+
+**The simulator connects.**
+- The badge reads "connected".
+- 4 of 4 cards are recognised, 6 of 6 towers and 2 of 2 bridges are detected, and mapping confidence is 1.00.
+
+**Voice, vision and execution work together.**
+- Typed commands and the Phase 1 VoiceEngine path both reach the Phase 3 executor.
+- Cards are played in the real simulator window with real XTEST input and confirmed by vision.
+
+**Execution safety.**
+- 27 safety tests passed, and the live audit (`scripts/hud_live_audit.py`) passed every check, with real input to the real simulator window:
+
+| Check | Result |
+|---|---|
+| STOP after the slot click, before the target click | Card not placed, selection cleared with a right-click on the slot, executor held |
+| Nothing runs after STOP until RESUME | Fireball stayed Pending, then RESUME re-validated it and played it, and vision confirmed it |
+| PAUSE then CANCEL pending | Cancelled, nothing played |
+| Stale GameState (vision stopped 1.3 s) | Rejected `stale_state`, no `executing` record |
+| Low and unknown card confidence | Rejected `low_recognition_confidence` (virtual simulator tests) |
+| Duplicate utterance | Played once (executor tests) |
+| Visual confirmation | Completed only after `confirmation == confirmed`; an unconfirmed click shows Failed |
+| Clean shutdown | No worker threads left in either session |
+
+**No regressions.** No test file from Phases 1 to 3 was edited to make it pass. Since the
+Phase 3 commit, the only test changes are new tests: two Phase 4 test files, `test_live_hud.py`,
+one new Linux input-backend test and one new live STOP test.
+
+**Bug fixed during the audit.** The STOP clear-selection timeout described in section 5.
+
+### Not verified
+
+- **Windows.** No Windows machine is available here, so none of these have run on Windows:
+  MSS capture, the Win32 window lookup, the Win32 mouse input backend, the HUD on Windows, or
+  shutdown on Windows.
+- **What the code review found for Windows:**
+  - The Win32 paths are unchanged since Phase 3 and covered only by fake-`user32` unit tests.
+  - Qt 6 makes the process per-monitor DPI aware at start-up. The project's own
+    `SetProcessDpiAwareness(2)` call then fails harmlessly, and the process ends up in the same
+    physical-pixel mode that capture and input expect.
+  - The `royalevoice-hud` gui-script runs under `pythonw`, and `open_simulator` starts the
+    simulator with the same interpreter.
+- **Real speech.**
+  - This environment has no audio device: no `/dev/snd`, and PortAudio isn't installed.
+  - Whisper and Vosk model downloads are blocked by the network policy (huggingface.co and
+    alphacephei.com return HTTP 403 through the proxy).
+  - Microphone input, real speech recognition and real voice-to-simulator execution have
+    **not** been tested. Scripted-recogniser runs are not evidence of these.
+
+### Pending (needs your PC)
+
+1. On Windows 10/11, with the simulator and the app side by side, run
+   `python scripts/hud_live_audit.py --out audit.json`. This covers MSS capture, window
+   detection, mouse input, the HUD, STOP/PAUSE/RESUME/CANCEL, stale state and shutdown.
+2. Then run `python scripts/hud_live_audit.py --out audit_voice.json --real-voice --skip-safety`
+   and say "Knight left bridge" when prompted. This covers the real microphone, real
+   recognition and voice-to-simulator execution.
+3. Run `pytest -q` on Windows.
+
+### Final performance (live audit, `docs/perf/phase4_live_audit.json`)
+
+Measured on a 4-core Intel Xeon @ 2.30 GHz VM with Python 3.13, software-rendered Xvfb and no GPU.
+
+| Metric | Measured |
+|---|---|
+| Vision FPS (capture set to 15) | 15.0 |
+| Capture latency | 3.4 ms (last), 4 to 7 ms in earlier runs |
+| Vision processing | 14 to 31 ms per frame |
+| Command validation | 0.7, 1.1, 2.2 ms (3 commands) |
+| Command to card placed | 399, 406, 404 ms (single-card commands; includes the waits for a fresh frame and the 80 ms gap between the 2 clicks) |
+| Card placed to vision confirmation | 12, 17, 15 ms |
+| CPU, app (HUD + vision + executor), idle with vision running | 55% of one core on average (66% peak) |
+| CPU, app, while executing commands | 67% of one core on average (84% peak) |
+| CPU, simulator | 32 to 36% of one core |
+| Memory (RSS), app | 282 to 291 MB |
+| Memory (RSS), simulator | 154 MB |
+| Speech recognition latency | **Scripted stand-in: 0.0 ms. This is not a Whisper or Vosk measurement. Real recognition latency is pending.** |
+| Speech end to command (scripted) | 356 ms, of which 350 ms is the VAD pause setting |
+
+### Verdict
+
+**Implemented, platform verification pending.** Linux is fully exercised, including live
+input to the real simulator. Windows, and real microphone plus Whisper or Vosk, are pending
+and can't be tested in this environment.
 
 ## 15. Phase 5
 

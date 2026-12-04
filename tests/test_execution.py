@@ -220,6 +220,22 @@ def test_xdotool_backend_matches_titles_exactly():
     assert [(w.handle, w.rect) for w in wins] == [("2", Rect(370, 32, 540, 960))]
 
 
+def test_xdotool_move_to_the_current_position_does_not_wait_for_motion():
+    """`mousemove --sync` to where the pointer already is never returns (found in the live HUD
+    audit: the right-click that clears a selection after STOP timed out)."""
+    calls = []
+
+    def run(args):
+        calls.append(args)
+        return "X=1730\nY=834\nWINDOW=5\n" if args[0] == "getmouselocation" else ""
+
+    b = XdotoolBackend(run=run)
+    b.move(1730, 834)
+    assert not any(a[0] == "mousemove" for a in calls)
+    b.move(1622, 454)
+    assert calls[-1] == ["mousemove", "--sync", "1622", "454"]
+
+
 # ======================================================================= executor rig
 class Rig:
     def __init__(self, tmp_path, elixir=10.0, **kw):

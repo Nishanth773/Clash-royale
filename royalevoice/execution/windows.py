@@ -197,6 +197,11 @@ class XdotoolBackend(InputBackend):
         return out
 
     def move(self, x: int, y: int) -> None:
+        # "mousemove --sync" waits for the pointer to move, so it hangs (until the 3 s timeout)
+        # when the pointer is already there, e.g. the right-click that clears a selection after
+        # STOP lands on the slot just clicked. The caller re-reads the cursor either way.
+        if self.cursor() == (int(x), int(y)):
+            return
         self._run(["mousemove", "--sync", str(int(x)), str(int(y))])
 
     def cursor(self) -> tuple[int, int]:
