@@ -228,3 +228,11 @@ Still not done: tower health; the live app with the game running on the user's P
   - As a last resort it taps Alt, but only while this app's own window is in front, so no key
     ever goes to another program.
   - Not re-tested on Windows yet.
+
+### Fifth try (2026-12-05): first voice-app play in the simulator on Windows ✅
+
+- After the foreground fix, a typed "knight left bridge" **played the Knight** in the simulator
+  on the user's PC. The app showed "last played: Knight", and the hand cycled to The Log,
+  Valkyrie, Fireball and Musketeer, with Skeleton Army next.
+- Sending the same command again was correctly rejected: "Knight is not in hand" (card unavailable).
+- Microphone listening started ("Listening. Speak a command"). No spoken play has been checked yet.
