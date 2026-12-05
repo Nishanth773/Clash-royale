@@ -51,9 +51,20 @@ def handle_click(game: SimulatorGame, renderer, window_size, pos, button: int) -
     for i, (sx, sy, sw, sh) in enumerate(C.CARD_SLOTS):
         if sx <= lx <= sx + sw and sy <= ly <= sy + sh:
             game.selected = i
+            _log(f"click {pos} -> select slot {i + 1} ({game.deck.hand[i].name})")
             return
     if game.selected is not None and ax <= lx <= ax + aw and ay <= ly <= ay + ah:
-        game.play(game.selected, lx, ly)
+        card = game.play(game.selected, lx, ly)
+        _log(f"click {pos} -> play at ({lx:.0f}, {ly:.0f}): {game.message if card is None else 'played ' + card.name}")
+    else:
+        _log(f"click {pos} -> logical ({lx:.0f}, {ly:.0f}): nothing "
+             f"({'no card selected' if game.selected is None else 'outside the arena'})")
+
+
+def _log(msg: str) -> None:
+    """One line per click on stdout (the app saves it to simulator.log): shows exactly what
+    the simulator received when a play didn't happen."""
+    print(f"{time.strftime('%H:%M:%S')} {msg}", flush=True)
 
 
 def _keep_on_top() -> None:

@@ -18,7 +18,6 @@ Backends: ``Win32Backend`` (ctypes, no extra dependency), ``XdotoolBackend``
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -191,8 +190,9 @@ class Win32Backend(InputBackend):
     def activate(self, handle) -> bool:
         """Bring the simulator window forward. Windows often refuses SetForegroundWindow from a
         background thread (foreground lock), so on refusal: share input with the current
-        foreground thread for the call, then as a last resort tap Alt (the documented way to
-        lift the lock), and try again. Only the simulator window is ever activated here."""
+        foreground thread for the call and try again. No keys are sent (an Alt tap can put the
+        simulator into menu mode, which swallows the next click). Only the simulator window is
+        ever activated here."""
         self.u.SetForegroundWindow(handle)
         if self._is_fg(handle):
             return True
@@ -210,25 +210,17 @@ class Win32Backend(InputBackend):
                     u.AttachThreadInput(me, fg_thread, False)
             if self._is_fg(handle):
                 return True
-            # The Alt tap goes to whichever window is in front, so only do it while that is this
-            # app itself: never send a key to any other program (above all the original game).
-            pid = self._wt.DWORD(0)
-            fg = u.GetForegroundWindow()
-            if fg:
-                u.GetWindowThreadProcessId(fg, self._ct.byref(pid))
-            if not fg or pid.value != os.getpid():
-                return False
-            VK_MENU, KEYUP = 0x12, 0x0002
-            u.keybd_event(VK_MENU, 0, 0, 0)
-            u.keybd_event(VK_MENU, 0, KEYUP, 0)
-            u.SetForegroundWindow(handle)
         except Exception:
             pass
         return self._is_fg(handle)
 
     def press(self, button: str = "left") -> None:
+        # Like a person: let the window see the cursor arrive, then hold the button briefly.
+        # Down+up in the same instant can be dropped by a game loop that polls ~60 times a second.
         down, up = (self.LEFTDOWN, self.LEFTUP) if button == "left" else (self.RIGHTDOWN, self.RIGHTUP)
+        time.sleep(0.03)
         self.u.mouse_event(down, 0, 0, 0, 0)
+        time.sleep(0.05)
         self.u.mouse_event(up, 0, 0, 0, 0)
 
 

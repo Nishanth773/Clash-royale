@@ -241,3 +241,9 @@ Still not done: tower health; the live app with the game running on the user's P
   check ran before the simulator was brought forward.
 - Fix: the simulator is activated first. The covered-point check follows, with a short wait for
   the z-order to catch up, and still runs before every press. Not re-tested on Windows yet.
+- After that fix, a typed "knight left bridge" selected the Knight (highlighted) but the placing
+  click did not play it, ending in `confirmation_timeout`. The exact cause is not known. Changes:
+  - The Alt-tap fallback is removed. It can put the window into menu mode, which swallows the next click.
+  - Each press now waits 30 ms after the cursor moves and holds the button for 50 ms, like a person.
+  - The simulator logs every click it receives, and what it did with it, to `simulator.log`.
+  - Not re-tested on Windows yet.
