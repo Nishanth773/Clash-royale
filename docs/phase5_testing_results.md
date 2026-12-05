@@ -247,3 +247,10 @@ Still not done: tower health; the live app with the game running on the user's P
   - Each press now waits 30 ms after the cursor moves and holds the button for 50 ms, like a person.
   - The simulator logs every click it receives, and what it did with it, to `simulator.log`.
   - Not re-tested on Windows yet.
+
+### Sixth try (2026-12-05): typed commands play reliably in the simulator on Windows ✅
+
+- With the person-like clicks, the user reports **four typed commands in a row completed**. The
+  screenshot shows "fireball enemy right tower": validated, executed and confirmed ("completed").
+  The hand cycled to The Log, Skeleton Army, Mini P.E.K.K.A and Hog Rider, with Knight next.
+- Still to check on Windows: spoken commands from start to finish.
