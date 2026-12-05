@@ -582,3 +582,30 @@ def test_execution_runtime_never_reads_simulator_state():
     for f in (ROOT / "royalevoice" / "execution").glob("*.py"):
         src = f.read_text()
         assert "simulator.game" not in src and "ground_truth" not in src and "from ..simulator" not in src, f
+
+
+def test_win32_activate_retries_when_windows_refuses_the_first_request():
+    u = FakeUser32({22: (SIMULATOR_WINDOW_TITLE, (500, 30, 540, 960), True)}, fg=99)
+    calls = {"n": 0}
+
+    def refuse_once(h):  # Windows' foreground lock: the first request from the thread is refused
+        calls["n"] += 1
+        if calls["n"] > 1:
+            u.fg = h
+        return 1
+
+    u.SetForegroundWindow = refuse_once
+    u.BringWindowToTop = lambda h: 1
+    u.GetWindowThreadProcessId = lambda h, p: 0
+    assert Win32Backend(user32=u).activate(22) and u.fg == 22
+
+
+def test_win32_activate_never_taps_alt_into_another_program():
+    u = FakeUser32({22: (SIMULATOR_WINDOW_TITLE, (500, 30, 540, 960), True)}, fg=99)
+    u.SetForegroundWindow = lambda h: 0  # always refused
+    u.BringWindowToTop = lambda h: 1
+    u.GetWindowThreadProcessId = lambda h, p: 0  # foreground belongs to another process
+    keys = []
+    u.keybd_event = lambda *a: keys.append(a)
+    assert not Win32Backend(user32=u).activate(22)
+    assert keys == []

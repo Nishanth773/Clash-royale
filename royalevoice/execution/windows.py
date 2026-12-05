@@ -18,9 +18,11 @@ Backends: ``Win32Backend`` (ctypes, no extra dependency), ``XdotoolBackend``
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -114,6 +116,10 @@ class Win32Backend(InputBackend):
             "SetCursorPos": ([ct.c_int, ct.c_int], wt.BOOL), "GetCursorPos": ([ct.POINTER(wt.POINT)], wt.BOOL),
             "WindowFromPoint": ([wt.POINT], HWND), "GetAncestor": ([HWND, wt.UINT], HWND),
             "GetForegroundWindow": ([], HWND), "SetForegroundWindow": ([HWND], wt.BOOL),
+            "BringWindowToTop": ([HWND], wt.BOOL),
+            "GetWindowThreadProcessId": ([HWND, ct.POINTER(wt.DWORD)], wt.DWORD),
+            "AttachThreadInput": ([wt.DWORD, wt.DWORD, wt.BOOL], wt.BOOL),
+            "keybd_event": ([wt.BYTE, wt.BYTE, wt.DWORD, ct.c_void_p], None),
         }
         for name, (args, res) in sigs.items():
             fn = getattr(u, name)
@@ -172,8 +178,53 @@ class Win32Backend(InputBackend):
     def foreground(self):
         return self.u.GetForegroundWindow()
 
+    def _is_fg(self, handle, wait_s: float = 0.3) -> bool:
+        # activation is asynchronous: give Windows a moment before deciding it failed
+        end = time.monotonic() + wait_s
+        while True:
+            if str(self.u.GetForegroundWindow()) == str(handle):
+                return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.02)
+
     def activate(self, handle) -> bool:
-        return bool(self.u.SetForegroundWindow(handle))
+        """Bring the simulator window forward. Windows often refuses SetForegroundWindow from a
+        background thread (foreground lock), so on refusal: share input with the current
+        foreground thread for the call, then as a last resort tap Alt (the documented way to
+        lift the lock), and try again. Only the simulator window is ever activated here."""
+        self.u.SetForegroundWindow(handle)
+        if self._is_fg(handle):
+            return True
+        u, k32 = self.u, getattr(self._ct, "windll", None)
+        try:
+            fg = u.GetForegroundWindow()
+            fg_thread = u.GetWindowThreadProcessId(fg, None) if fg else 0
+            me = k32.kernel32.GetCurrentThreadId() if k32 else 0
+            attached = bool(fg_thread and me and fg_thread != me and u.AttachThreadInput(me, fg_thread, True))
+            try:
+                u.BringWindowToTop(handle)
+                u.SetForegroundWindow(handle)
+            finally:
+                if attached:
+                    u.AttachThreadInput(me, fg_thread, False)
+            if self._is_fg(handle):
+                return True
+            # The Alt tap goes to whichever window is in front, so only do it while that is this
+            # app itself: never send a key to any other program (above all the original game).
+            pid = self._wt.DWORD(0)
+            fg = u.GetForegroundWindow()
+            if fg:
+                u.GetWindowThreadProcessId(fg, self._ct.byref(pid))
+            if not fg or pid.value != os.getpid():
+                return False
+            VK_MENU, KEYUP = 0x12, 0x0002
+            u.keybd_event(VK_MENU, 0, 0, 0)
+            u.keybd_event(VK_MENU, 0, KEYUP, 0)
+            u.SetForegroundWindow(handle)
+        except Exception:
+            pass
+        return self._is_fg(handle)
 
     def press(self, button: str = "left") -> None:
         down, up = (self.LEFTDOWN, self.LEFTUP) if button == "left" else (self.RIGHTDOWN, self.RIGHTUP)

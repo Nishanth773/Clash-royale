@@ -212,3 +212,19 @@ Still not done: tower health; the live app with the game running on the user's P
 - Started by hand, the simulator worked. Display scaling made its default 540x960 window about
   1,200 px tall on a 1080p screen, though, so the hand and elixir bar were off screen. The
   simulator now shrinks and moves itself to fit the Windows work area. Not re-tested on Windows yet.
+
+### Fourth try (2026-12-05): first fully validated command on Windows
+
+- With the simulator in full view, the app read it correctly:
+  - Cards: The Log, Knight, Fireball, Musketeer (confidence 0.98 to 1.00), next card Valkyrie.
+  - Elixir: 10, with the bar and the digit agreeing.
+  - Arena: 6 of 6 towers and 2 of 2 bridges, mapping confidence 1.00.
+  - Vision ran at 10 FPS.
+- "knight left bridge" passed validation and execution started. It then **failed** with
+  `window_not_foreground`, because Windows refused to bring the simulator to the front.
+- Fix:
+  - `Win32Backend.activate` now waits briefly for the switch, then retries with
+    AttachThreadInput and BringWindowToTop.
+  - As a last resort it taps Alt, but only while this app's own window is in front, so no key
+    ever goes to another program.
+  - Not re-tested on Windows yet.
