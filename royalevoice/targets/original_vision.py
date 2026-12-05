@@ -28,6 +28,8 @@ from ..vision.geometry import Rect
 # x ranges as fractions of viewport width; y as distance from the viewport bottom in widths
 SLOT_X = [(0.226, 0.400), (0.417, 0.589), (0.604, 0.778), (0.794, 0.967)]
 SLOT_TOP_W, SLOT_BOTTOM_W = 0.293, 0.079
+NEXT_X = (0.054, 0.132)  # the small "Next:" preview, bottom-left
+NEXT_TOP_W, NEXT_BOTTOM_W = 0.111, 0.013
 ELIXIR_X0, ELIXIR_X1 = 0.271, 0.976  # inside the bar, 10 segments
 ELIXIR_Y_TOP_W, ELIXIR_Y_BOTTOM_W = 0.050, 0.018
 # arena, as fractions of the viewport (measured on the user's Training Camp frames)
@@ -79,6 +81,12 @@ def slot_rects(vp: Rect) -> list[Rect]:
     y0 = vp.bottom - SLOT_TOP_W * vp.w
     y1 = vp.bottom - SLOT_BOTTOM_W * vp.w
     return [Rect(int(vp.x + a * vp.w), int(y0), int((b - a) * vp.w), int(y1 - y0)) for a, b in SLOT_X]
+
+
+def next_rect(vp: Rect) -> Rect:
+    y0 = vp.bottom - NEXT_TOP_W * vp.w
+    y1 = vp.bottom - NEXT_BOTTOM_W * vp.w
+    return Rect(int(vp.x + NEXT_X[0] * vp.w), int(y0), int((NEXT_X[1] - NEXT_X[0]) * vp.w), int(y1 - y0))
 
 
 def elixir_rect(vp: Rect) -> Rect:
@@ -217,6 +225,7 @@ class Reading:
     elixir: Optional[float] = None
     elixir_confidence: float = 0.0
     slots: list[SlotReading] = field(default_factory=list)
+    next_card: Optional[SlotReading] = None
     arena: Optional[Rect] = None
     detail: dict = field(default_factory=dict)
 
@@ -259,6 +268,11 @@ class OriginalVision:
                 continue
             card, conf, cands = self.matcher.match(_crop(img, pad_rect(r, SLOT_PAD)), pad=SLOT_PAD)
             rd.slots.append(SlotReading(i, r, card, conf, is_dimmed(crop), cands))
+        nr = next_rect(vp)
+        ncrop = _crop(img, nr)
+        if ncrop.size and _blue(ncrop).mean() < 0.6:
+            card, conf, cands = self.matcher.match(_crop(img, pad_rect(nr, SLOT_PAD)), pad=SLOT_PAD)
+            rd.next_card = SlotReading(-1, nr, card, conf, False, cands)
         rd.arena = arena_rect(vp)
         return rd
 

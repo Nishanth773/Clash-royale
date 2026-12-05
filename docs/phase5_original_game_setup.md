@@ -84,3 +84,10 @@ pictures stay on your PC (`%APPDATA%\RoyaleVoice\original_templates`) and are ne
 to the public repository. A screen recording (.mp4) also works:
 `python scripts\phase5_card_templates.py recording.mp4 --viewport x,y,w,h` (x,y,w,h = where the
 game picture is inside the video).
+
+## 4. Check the reading without the game (replay)
+
+`python scripts\phase5_replay.py --command "knight left bridge"` runs the app's reading on the
+screenshots in `phase5_probe\` (or on a recording: add the file name and `--viewport x,y,w,h`)
+and prints, per picture: battle or not, elixir, your 4 cards, the next card, and whether the
+command could be played. Marked-up pictures go to `phase5_replay\`.

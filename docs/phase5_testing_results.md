@@ -150,7 +150,7 @@ measured on A and checked by overlaying them on A and B.
 Unknown cards came from cards that were moving (just dealt, being dragged, refill animation) or
 covered by the mouse pointer. Unknown is shown as such; the app never guesses a name.
 
-Not done yet: the next-card preview, tower health, and anything on the user's PC with their own
+Not done yet (at that point): the next-card preview, tower health, and anything on the user's PC with their own
 templates (the card tool has only been run here, on the user's recording, with my labels).
 Arena positions are a fixed layout measured on A (mapping confidence 0.6), not detected live.
 
@@ -163,3 +163,17 @@ Tests (synthetic pictures only, not real-game evidence): `tests/test_original_vi
 user named 8; `--list` reports "8 cards learned ... Archers, Arrows, Fireball, Giant, Knight,
 Mini P.E.K.K.A, Minions, Musketeer". Live reading in the app with these templates is not tested
 yet (the game could not reach Supercell's servers at the time).
+
+## Stage B, part 2: next card and a replay check (2026-12-05)
+
+- **Next-card preview** (bottom-left): read with the same user templates. On recording B, every
+  colour preview was named right (30/30), 0 wrong; the greyed previews with a countdown on top
+  stay Unknown. On A: 3 of 4 named right (Minions, Arrows, Arrows), 1 Unknown.
+- **`scripts/phase5_replay.py`** runs the app's own reading (`observe_state`) and the command
+  check on recorded pictures or a video, so the full chain can be checked without the game
+  running. On recording B with the 8 templates and "knight left bridge": `valid` when Knight is
+  in hand with 3+ elixir, `insufficient_elixir` at 0-2 elixir, and `low_recognition_confidence`
+  while Knight isn't seen and a slot can't be read (it doesn't guess). Read-only; writes
+  `phase5_replay/` with marked-up pictures and `replay.json`.
+
+Still not done: tower health; the live app with the game running on the user's PC.

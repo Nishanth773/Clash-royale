@@ -233,3 +233,41 @@ def test_app_gives_a_valid_recommendation_for_the_original_game_and_never_clicks
         assert backend.presses == []
     finally:
         assert c.shutdown()["threads_left"] == []
+
+
+def test_next_card_preview_is_read(tmp_path):
+    from royalevoice.targets.original_vision import next_rect
+
+    img = battle(hand=("Knight", "Archers", "Fireball", "Giant"))
+    folder = library(tmp_path, img, ["Knight", "Archers", "Fireball", "Giant"])
+    nr = next_rect(find_viewport(img))
+    img[nr.y:nr.bottom, nr.x:nr.right] = pattern("Archers", nr.w, nr.h)
+    r = OriginalVision(templates_dir=folder).read(img)
+    assert r.next_card is not None and r.next_card.card == "Archers"
+    st = observe_state(Frame(img, time.time(), 1, "window", (0, 0), 1.0, {}), vision=OriginalVision(templates_dir=folder))
+    assert st.next_card.index == -1 and st.next_card.card == "Archers"
+
+
+def test_replay_tool_checks_a_command_on_recorded_pictures(tmp_path):
+    import importlib.util
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    spec = importlib.util.spec_from_file_location("p5replay", ROOT / "scripts" / "phase5_replay.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    hand = ("Knight", "Archers", "Fireball", "Giant")
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    first = battle(elixir=6, hand=hand)
+    folder = library(tmp_path, first, list(hand))
+    cv2.imwrite(str(shots / "frame_000.png"), first)
+    cv2.imwrite(str(shots / "frame_001.png"), battle(elixir=1, hand=hand))
+    out = tmp_path / "replay"
+    assert mod.main([str(shots), "--templates", str(folder), "--command", "knight left bridge", "--out", str(out)]) == 0
+    rep = json.loads((out / "replay.json").read_text())
+    assert rep["battle"] == 2 and rep["templates"] == 4
+    assert [r["command"][0]["status"] for r in rep["rows"]] == ["valid", "insufficient_elixir"]
+    assert len(list(out.glob("replay_*.png"))) == 2
+    src = (ROOT / "scripts" / "phase5_replay.py").read_text()
+    assert not [b for b in ("royalevoice.execution", "pyautogui", "pynput", "SendInput", "win32api") if b in src]

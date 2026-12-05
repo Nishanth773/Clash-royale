@@ -17,3 +17,4 @@ sim_screens_out/
 # Phase 5: real-game card templates are Supercell artwork; never commit them
 original_templates/
 phase5_probe/
+phase5_replay/

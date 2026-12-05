@@ -102,6 +102,9 @@ def observe_state(frame: Frame, capture_errors_in_row: int = 0, now: Optional[fl
         for s in reading.slots:
             st.hand.append(CardSlotState(s.index, s.card, s.confidence, s.dimmed, s.rect.to_dict(), s.candidates))
         st.hand_confidence = min((s.confidence for s in st.hand), default=0.0)
+        if reading.next_card is not None:
+            n = reading.next_card
+            st.next_card = CardSlotState(-1, n.card, n.confidence, False, n.rect.to_dict(), n.candidates)
         vision_obj = vision or default_vision()
         if not len(vision_obj.matcher):
             st.issues.append("no card templates yet: run scripts\\phase5_card_templates.py to teach the app "
