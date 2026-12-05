@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Optional
@@ -55,17 +56,46 @@ def handle_click(game: SimulatorGame, renderer, window_size, pos, button: int) -
         game.play(game.selected, lx, ly)
 
 
-def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] = None) -> int:
+def _keep_on_top() -> None:
+    """Windows: keep the simulator's own window above other windows, so the app's screen
+    capture always sees it (a covered simulator can't be read). Window placement only."""
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        import pygame
+
+        hwnd = pygame.display.get_wm_info().get("window")
+        if not hwnd:
+            return
+        u = ctypes.WinDLL("user32")
+        u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                   ctypes.c_int, wintypes.UINT]
+        u.SetWindowPos.restype = wintypes.BOOL
+        HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = -1, 0x0001, 0x0002, 0x0010
+        u.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+    except Exception:
+        pass
+
+
+def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] = None,
+        pos: Optional[tuple[int, int]] = None, on_top: bool = False) -> int:
     import pygame
 
     from .render import Renderer
 
     config = config or SimulatorConfig()
     game = SimulatorGame(config)
+    if pos is not None:  # where the window opens (desktop pixels), e.g. beside the app
+        os.environ["SDL_VIDEO_WINDOW_POS"] = f"{int(pos[0])},{int(pos[1])}"
     pygame.display.init()  # no audio subsystem needed
     pygame.font.init()
     pygame.display.set_caption(C.WINDOW_TITLE)
     screen = pygame.display.set_mode((config.width, config.height), pygame.RESIZABLE)
+    if on_top:
+        _keep_on_top()
     renderer = Renderer()
     clock = pygame.time.Clock()
     started = time.monotonic()
@@ -78,6 +108,8 @@ def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] =
             if ev.type == pygame.VIDEORESIZE:
                 w, h = max(225, ev.w), max(400, ev.h)
                 screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+                if on_top:
+                    _keep_on_top()
             elif ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
                     pygame.quit()
@@ -115,12 +147,16 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--stopped", action="store_true", help="start in the stopped state")
     ap.add_argument("--seconds", type=float, help="quit automatically after N seconds")
+    ap.add_argument("--x", type=int, help="window position on the desktop (left edge)")
+    ap.add_argument("--y", type=int, help="window position on the desktop (top edge)")
+    ap.add_argument("--on-top", action="store_true", help="keep the window above other windows (Windows)")
     a = ap.parse_args(argv)
     cfg = SimulatorConfig(width=a.width, height=a.height, seed=a.seed, start_running=not a.stopped)
     if a.deck:
         cfg.deck = [c.strip() for c in a.deck.split(",")]
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-    return run(cfg, a.seconds)
+    pos = (a.x, a.y) if a.x is not None and a.y is not None else None
+    return run(cfg, a.seconds, pos=pos, on_top=a.on_top)
 
 
 if __name__ == "__main__":

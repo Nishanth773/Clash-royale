@@ -1,0 +1,44 @@
+"""The app opens the simulator beside itself and on top, so screen capture always sees it."""
+from __future__ import annotations
+
+import subprocess
+
+from royalevoice.config import Settings
+from royalevoice.hud.app import side_by_side
+from royalevoice.hud.controller import AppController
+
+
+class R:  # stand-in for QRect (no Qt needed)
+    def __init__(self, x, y, w, h):
+        self._v = (x, y, w, h)
+
+    def x(self): return self._v[0]
+    def y(self): return self._v[1]
+    def width(self): return self._v[2]
+    def height(self): return self._v[3]
+
+
+def test_side_by_side_layout_on_a_1080p_laptop():
+    (sx, sy, sw, sh), (ax, ay, aw, ah) = side_by_side(R(0, 0, 1920, 1032))  # 1080p minus the taskbar
+    assert sy + sh <= 1032 and sx + sw <= 1920  # fully on screen, above the taskbar
+    assert abs(sw / sh - 540 / 960) < 0.01  # simulator keeps its shape
+    assert ax + aw <= sx  # the app never overlaps the simulator
+    assert side_by_side(None) == (None, None)
+
+
+def test_open_simulator_passes_position_and_on_top(tmp_path, monkeypatch):
+    seen = {}
+
+    class P:
+        def __init__(self, cmd, **kw):
+            seen["cmd"] = cmd
+
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(subprocess, "Popen", P)
+    c = AppController(Settings(user_dir=str(tmp_path)), user_dir=tmp_path)
+    c.simulator_placement = (1372, 32, 540, 960)
+    assert c.open_simulator()
+    cmd = seen["cmd"]
+    assert cmd[-9:] == ["--x", "1372", "--y", "32", "--width", "540", "--height", "960", "--on-top"]

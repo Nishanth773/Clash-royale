@@ -6,6 +6,21 @@ import argparse
 import sys
 
 
+def side_by_side(avail) -> tuple:
+    """Screen layout: the simulator on the right (9:16, as tall as fits), the app filling the
+    rest on the left, so the simulator is never covered. ``avail`` = the screen's free area
+    (QRect without the taskbar). Returns ((x, y, w, h) for the simulator, (x, y, w, h) for the app)."""
+    if avail is None:
+        return None, None
+    title = 32  # window title bar
+    sh = min(960, avail.height() - title - 8)
+    sw = int(round(sh * 540 / 960))
+    sx = avail.x() + avail.width() - sw - 8
+    sy = avail.y() + title
+    aw = max(600, sx - avail.x() - 16)
+    return (sx, sy, sw, sh), (avail.x() + 4, avail.y() + title, aw, avail.height() - title - 8)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="royalevoice hud", description="RoyaleVoice AI desktop app")
     ap.add_argument("--execute", action="store_true", help="start with execution in the simulator switched on")
@@ -40,8 +55,12 @@ def main(argv=None) -> int:
         c.target = __import__("royalevoice.targets", fromlist=["get_target"]).get_target(a.target)
     if a.open_simulator:
         c.prefs.open_simulator_on_launch = True
+    sim_geo, app_geo = side_by_side(app.primaryScreen().availableGeometry() if app.primaryScreen() else None)
+    c.simulator_placement = sim_geo
     c.start()
     w = MainWindow(c)
+    if app_geo:
+        w.setGeometry(*app_geo)
     w.show()
     if a.seconds:
         from PySide6.QtCore import QTimer

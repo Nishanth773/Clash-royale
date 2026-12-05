@@ -117,6 +117,8 @@ class AppController:
         self.engine = None
         self._recognizer = None
         self._sim_proc: Optional[subprocess.Popen] = None
+        # (x, y, w, h) on the desktop for a simulator the app opens; set by the window code
+        self.simulator_placement: Optional[tuple[int, int, int, int]] = None
         self._accepting = False
         self._text_threads: list[threading.Thread] = []
         self._voice_lock = threading.Lock()
@@ -348,8 +350,11 @@ class AppController:
     def open_simulator(self) -> bool:
         if self._sim_proc is not None and self._sim_proc.poll() is None:
             return False
-        self._sim_proc = subprocess.Popen([sys.executable, "-m", "royalevoice", "simulator"],
-                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cmd = [sys.executable, "-m", "royalevoice", "simulator"]
+        if self.simulator_placement:  # beside the app, kept on top so nothing covers it
+            x, y, w, h = self.simulator_placement
+            cmd += ["--x", str(x), "--y", str(y), "--width", str(w), "--height", str(h), "--on-top"]
+        self._sim_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.events.put(("simulator", "launched"))
         return True
 
