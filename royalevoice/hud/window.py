@@ -746,6 +746,9 @@ class MainWindow(QMainWindow):
                     self.voice_msg.setText(str(payload))
         except Exception:
             pass
+        sim_err = self.c.simulator_exit_error()
+        if sim_err:
+            self.voice_msg.setText(sim_err)
         st = self.c.snapshot()
         self._refresh_header(st)
         self._refresh_preview(st)

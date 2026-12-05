@@ -354,9 +354,30 @@ class AppController:
         if self.simulator_placement:  # beside the app, kept on top so nothing covers it
             x, y, w, h = self.simulator_placement
             cmd += ["--x", str(x), "--y", str(y), "--width", str(w), "--height", str(h), "--on-top"]
-        self._sim_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.user_dir.mkdir(parents=True, exist_ok=True)
+        log_path = self.user_dir / "simulator.log"  # if the simulator fails to start, the reason is here
+        with open(log_path, "w", encoding="utf-8") as logf:
+            self._sim_proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
+        self._sim_exit_reported = False
         self.events.put(("simulator", "launched"))
         return True
+
+    def simulator_exit_error(self) -> Optional[str]:
+        """Once, after the simulator we launched stopped with an error: a short reason for the user."""
+        p = self._sim_proc
+        if p is None or getattr(self, "_sim_exit_reported", True):
+            return None
+        code = p.poll()
+        if code is None or code == 0:
+            return None
+        self._sim_exit_reported = True
+        log_path = self.user_dir / "simulator.log"
+        try:
+            lines = [ln.strip() for ln in log_path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        except OSError:
+            lines = []
+        last = lines[-1] if lines else f"exit code {code}"
+        return f"The simulator closed with an error: {last} (full log: {log_path})"
 
     @property
     def simulator_launched(self) -> bool:

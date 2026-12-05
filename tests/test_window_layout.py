@@ -42,3 +42,23 @@ def test_open_simulator_passes_position_and_on_top(tmp_path, monkeypatch):
     assert c.open_simulator()
     cmd = seen["cmd"]
     assert cmd[-9:] == ["--x", "1372", "--y", "32", "--width", "540", "--height", "960", "--on-top"]
+
+
+def test_simulator_start_error_is_shown_once(tmp_path):
+    import sys
+
+    c = AppController(Settings(user_dir=str(tmp_path)), user_dir=tmp_path)
+    real = subprocess.Popen
+
+    def fake(cmd, **kw):  # a simulator that fails at start-up
+        return real([sys.executable, "-c", "import sys; print('boom: no display'); sys.exit(3)"], **kw)
+
+    subprocess.Popen = fake
+    try:
+        assert c.open_simulator()
+    finally:
+        subprocess.Popen = real
+    c._sim_proc.wait(10)
+    msg = c.simulator_exit_error()
+    assert "boom: no display" in msg and "simulator.log" in msg
+    assert c.simulator_exit_error() is None
