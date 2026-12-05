@@ -132,7 +132,11 @@ class ScreenDetector:
         crop = image[hand.y + y0 : hand.bottom, hand.x : hand.right]
         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
         outline = hsv_mask(hsv, "bar_outline", self.cfg)
-        comps = [(r, a) for r, a in _components(outline, 10) if r.w > 6 * r.h and r.w > hand.w * 0.4]
+        cw = crop.shape[1]
+        # The bar never touches the sides of the hand band (the elixir number sits on its left);
+        # a full-width line is something else, e.g. a taskbar edge caught in the capture.
+        comps = [(r, a) for r, a in _components(outline, 10)
+                 if r.w > 6 * r.h and r.w > hand.w * 0.4 and r.x > 0 and r.right < cw]
         if not comps:
             layout.issues.append("elixir bar not found")
             return
@@ -140,8 +144,11 @@ class ScreenDetector:
         # outline thickness ~ 7% of bar height: step inside it
         t = max(1, int(round(bar.h * 0.12)))
         layout.elixir_bar = Rect(bar.x + t, bar.y + t, bar.w - 2 * t, bar.h - 2 * t).offset(hand.x, hand.y + y0)
-        elix = hsv_mask(hsv[:, : bar.x], "elixir", self.cfg)
-        num = [(r, a) for r, a in _components(elix, 10) if 0.7 <= r.w / max(1, r.h) <= 1.4]
+        left = hsv[:, : bar.x]
+        num = []
+        if left.size:
+            elix = hsv_mask(left, "elixir", self.cfg)
+            num = [(r, a) for r, a in _components(elix, 10) if 0.7 <= r.w / max(1, r.h) <= 1.4]
         if num:
             r, _ = max(num, key=lambda c: c[1])
             layout.elixir_number = r.offset(hand.x, hand.y + y0)

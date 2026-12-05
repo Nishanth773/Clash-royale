@@ -324,3 +324,32 @@ def test_elixir_disagreement_lowers_confidence(detector, make_game, render):
 def test_elixir_without_ui_is_none(detector):
     r = ElixirDetector().detect(np.zeros((100, 100, 3), np.uint8), None, None)
     assert r.value is None and r.confidence == 0
+
+
+def test_full_width_line_below_the_hand_is_not_taken_for_the_elixir_bar():
+    # User's PC (2026-12-05): a full-width line in the capture (e.g. a taskbar edge) was taken
+    # for the elixir bar at x=0, and the empty strip left of it crashed cv2.inRange.
+    from royalevoice.simulator.config import BAR_OUTLINE
+    from royalevoice.simulator.game import SimulatorGame
+    from royalevoice.simulator.render import render_frame
+
+    img = cv2.cvtColor(render_frame(SimulatorGame(), (540, 960)), cv2.COLOR_RGB2BGR)
+    bar = ScreenDetector().detect(img).elixir_bar
+    r, g, b = BAR_OUTLINE
+    img[bar.bottom + 8 : bar.bottom + 12, :] = (b, g, r)
+    layout = ScreenDetector().detect(img)  # must not raise
+    assert layout.status is ScreenStatus.GAMEPLAY and layout.elixir_bar == bar
+
+
+def test_pipeline_survives_a_detector_error():
+    from royalevoice.vision.pipeline import VisionPipeline
+
+    p = VisionPipeline()
+
+    class Boom:
+        def detect(self, img):
+            raise RuntimeError("bad frame")
+
+    p.detector = Boom()
+    st = p.process(Frame(np.zeros((960, 540, 3), np.uint8), time.time(), 0, "test"))
+    assert st.screen_status == "no_game" and "screen could not be read" in st.issues[0]

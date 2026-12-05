@@ -42,7 +42,17 @@ class VisionPipeline:
     def process(self, frame: Frame, capture_errors_in_row: int = 0) -> GameState:
         t0 = time.perf_counter()
         img = frame.image
-        layout = self.detector.detect(img)
+        try:
+            layout = self.detector.detect(img)
+        except Exception as e:  # one unreadable frame must never stop the app
+            log.warning("screen detection failed: %s", e)
+            st = GameState(capture_source=frame.source, screen_resolution=frame.size,
+                           capture_origin=frame.origin, screen_status="no_game", frame_index=frame.index,
+                           frame_timestamp=frame.timestamp, issues=[f"screen could not be read ({e.__class__.__name__})"])
+            st.connection = connection_status(frame.source, st.screen_status, capture_errors_in_row,
+                                              frame.timestamp, self.policy)
+            st.updated_at = time.time()
+            return st
         t1 = time.perf_counter()
         st = GameState(capture_source=frame.source, screen_resolution=frame.size, capture_origin=frame.origin,
                        screen_status=layout.status.value, screen_confidence=layout.confidence,

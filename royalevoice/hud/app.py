@@ -13,7 +13,7 @@ def side_by_side(avail) -> tuple:
     if avail is None:
         return None, None
     title = 32  # window title bar
-    sh = min(960, avail.height() - title - 8)
+    sh = min(960, avail.height() - title - 32)  # room for the frame: stay clear of the taskbar
     sw = int(round(sh * 540 / 960))
     sx = avail.x() + avail.width() - sw - 8
     sy = avail.y() + title

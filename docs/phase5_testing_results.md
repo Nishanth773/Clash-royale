@@ -191,3 +191,16 @@ Still not done: tower health; the live app with the game running on the user's P
 - Fix: the client rectangle now comes from both corners through `ClientToScreen`, in screen
   capture, the Win32 input backend and the window list. A new unit test covers the 125% case.
   This has **not** been re-tested on Windows yet.
+
+### Second try (2026-12-05)
+
+- With the full window captured, the app crashed in `screen_detector._find_elixir`. The error was
+  `cv2.error ... inRange` on an empty image. A line spanning the whole hand band, probably the
+  taskbar edge under the simulator, was taken for the elixir bar at x=0.
+- Fix:
+  - Bar candidates that touch the band's sides are ignored, and an empty strip is skipped.
+  - The vision pipeline turns any detector error into a "screen could not be read" state instead
+    of stopping the app.
+  - The simulator is placed with more room above the taskbar.
+- The crash was reproduced in a new test, which fails before the fix and passes after it. This
+  has **not** been re-tested on Windows yet.
