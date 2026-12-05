@@ -75,6 +75,23 @@ def test_refuses_when_another_window_covers_the_point():
     assert all(p[0] != "popup" for p in b.presses)
 
 
+def test_app_lying_over_the_simulator_is_handled_by_bringing_the_simulator_forward():
+    # User's PC: the command was typed in the app, so the app was in front of part of the
+    # simulator. The simulator is activated (raised) before the covered-point check.
+    class Raising(FakeBackend):
+        def activate(self, handle):
+            w = next(w for w in self.windows if w.handle == handle)
+            self.windows.remove(w)
+            self.windows.insert(0, w)
+            return super().activate(handle)
+
+    app = WindowInfo("app", "RoyaleVoice AI", Rect(0, 0, 1920, 1000))
+    b = Raising([app, SIM], focus="app")
+    res = SimulatorAdapter(b, input_delay_s=0).play((370, 700), (300, 400))
+    assert res.status == "executed", res
+    assert [p[0] for p in b.presses] == ["sim", "sim"]
+
+
 def test_refuses_when_simulator_cannot_be_made_foreground():
     other = WindowInfo("ed", "Editor", Rect(1000, 0, 200, 200))
     b = FakeBackend([SIM, other], focus="ed", activation_works=False)

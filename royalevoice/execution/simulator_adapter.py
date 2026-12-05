@@ -91,13 +91,20 @@ class SimulatorAdapter:
         if abs(cx - x) > self.tol or abs(cy - y) > self.tol:
             raise WindowSafetyError("cursor_mismatch", f"cursor is at ({cx}, {cy}), not ({x}, {y}); "
                                     "check Windows display scaling (DPI)")
-        under = self.backend.window_under_cursor()
-        if str(under) != str(win.handle):
-            raise WindowSafetyError("window_covered", f"another window ({under}) is under the cursor")
+        # Bring the simulator forward first: when the command was typed or clicked in the app,
+        # the app is the active window and may lie over the simulator (seen on the user's PC).
         fg = self.backend.foreground()
         if str(fg) != str(win.handle):
             if not self.backend.activate(win.handle) or str(self.backend.foreground()) != str(win.handle):
                 raise WindowSafetyError("window_not_foreground", "the simulator is not the active window")
+        under = self.backend.window_under_cursor()
+        for _ in range(10):  # the z-order can lag a moment behind the activation
+            if str(under) == str(win.handle):
+                break
+            time.sleep(0.03)
+            under = self.backend.window_under_cursor()
+        if str(under) != str(win.handle):
+            raise WindowSafetyError("window_covered", f"another window ({under}) is under the cursor")
         # "t" is taken just before the press is sent: the simulator can handle the click (and a frame
         # can be captured) before press() returns, so a later timestamp could miss the visual change.
         t = time.time()

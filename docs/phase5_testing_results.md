@@ -236,3 +236,8 @@ Still not done: tower health; the live app with the game running on the user's P
   Valkyrie, Fireball and Musketeer, with Skeleton Army next.
 - Sending the same command again was correctly rejected: "Knight is not in hand" (card unavailable).
 - Microphone listening started ("Listening. Speak a command"). No spoken play has been checked yet.
+- Next, "valkyrie left bridge" **failed** with `window_covered`. The command had been typed in the
+  app, which made the app the active window, partly in front of the simulator. The covered-point
+  check ran before the simulator was brought forward.
+- Fix: the simulator is activated first. The covered-point check follows, with a short wait for
+  the z-order to catch up, and still runs before every press. Not re-tested on Windows yet.
