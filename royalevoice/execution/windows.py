@@ -129,9 +129,12 @@ class Win32Backend(InputBackend):
         rc = self._wt.RECT()
         if not self.u.GetClientRect(hwnd, self._ct.byref(rc)):
             return None
-        pt = self._wt.POINT(0, 0)
+        # both corners in screen pixels (GetClientRect is not DPI-scaled for unaware windows)
+        pt = self._wt.POINT(rc.left, rc.top)
+        br = self._wt.POINT(rc.right, rc.bottom)
         self.u.ClientToScreen(hwnd, self._ct.byref(pt))
-        w, h = rc.right - rc.left, rc.bottom - rc.top
+        self.u.ClientToScreen(hwnd, self._ct.byref(br))
+        w, h = br.x - pt.x, br.y - pt.y
         return Rect(pt.x, pt.y, w, h) if w > 0 and h > 0 else None
 
     def list_windows(self, title: str) -> list[WindowInfo]:

@@ -154,7 +154,11 @@ class FakeUser32:
         return 1
 
     def ClientToScreen(self, h, ref):
-        ref._obj.x, ref._obj.y = self.w[h][1][0], self.w[h][1][1]
+        # like Windows for a DPI-unaware window seen by a DPI-aware caller: client points are
+        # scaled by the window's stretch factor, then offset (GetClientRect is NOT scaled)
+        k = getattr(self, "stretch", {}).get(h, 1.0)
+        ref._obj.x = self.w[h][1][0] + round(ref._obj.x * k)
+        ref._obj.y = self.w[h][1][1] + round(ref._obj.y * k)
         return 1
 
     def SetCursorPos(self, x, y):
@@ -202,6 +206,15 @@ def test_win32_dpi_mismatch_is_refused():
     u = FakeUser32({22: (SIMULATOR_WINDOW_TITLE, (500, 30, 540, 960), True)}, fg=22, scale=1.25)
     res = SimulatorAdapter(Win32Backend(user32=u), input_delay_s=0).play((700, 800), (650, 400))
     assert res.code == "cursor_mismatch" and u.events == []
+
+
+def test_win32_client_rect_of_dpi_unaware_window_is_in_screen_pixels():
+    # 125% scaling: pygame's window reports a 441x784 client area, but Windows stretches it
+    # to 551x980 on screen. The rect must cover the whole stretched window, not the top 80%.
+    u = FakeUser32({22: (SIMULATOR_WINDOW_TITLE, (1300, 40, 441, 784), True)}, fg=22)
+    u.stretch = {22: 1.25}
+    wins = Win32Backend(user32=u).list_windows(SIMULATOR_WINDOW_TITLE)
+    assert wins[0].rect == Rect(1300, 40, 551, 980)
 
 
 def test_xdotool_backend_matches_titles_exactly():

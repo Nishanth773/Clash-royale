@@ -81,9 +81,14 @@ def _find_window_win32(title: str) -> Optional[Rect]:
         return None
     rc = wintypes.RECT()
     user32.GetClientRect(hwnd, ctypes.byref(rc))
-    pt = wintypes.POINT(0, 0)
+    # Both corners through ClientToScreen: for a window that is not DPI aware (pygame, by
+    # default) GetClientRect returns its unscaled size, while ClientToScreen returns real
+    # screen pixels. Using the raw size cut the bottom (hand and elixir) off at 125% scaling.
+    pt = wintypes.POINT(rc.left, rc.top)
+    br = wintypes.POINT(rc.right, rc.bottom)
     user32.ClientToScreen(hwnd, ctypes.byref(pt))
-    w, h = rc.right - rc.left, rc.bottom - rc.top
+    user32.ClientToScreen(hwnd, ctypes.byref(br))
+    w, h = br.x - pt.x, br.y - pt.y
     return Rect(pt.x, pt.y, w, h) if w > 0 and h > 0 else None
 
 

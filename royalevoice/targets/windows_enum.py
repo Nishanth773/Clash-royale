@@ -112,10 +112,13 @@ def _record_win32(u, hwnd, fg, psutil) -> Optional[WindowRecord]:  # pragma: no 
     u.GetWindowTextW(hwnd, buf, n + 1)
     cls = ctypes.create_unicode_buffer(256)
     u.GetClassNameW(hwnd, cls, 256)
-    rc, crc, pt = wintypes.RECT(), wintypes.RECT(), wintypes.POINT(0, 0)
+    rc, crc = wintypes.RECT(), wintypes.RECT()
     u.GetWindowRect(hwnd, ctypes.byref(rc))
     u.GetClientRect(hwnd, ctypes.byref(crc))
+    # both client corners in screen pixels (GetClientRect is not DPI-scaled for unaware windows)
+    pt, br = wintypes.POINT(crc.left, crc.top), wintypes.POINT(crc.right, crc.bottom)
     u.ClientToScreen(hwnd, ctypes.byref(pt))
+    u.ClientToScreen(hwnd, ctypes.byref(br))
     pid = wintypes.DWORD()
     u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     try:
@@ -125,7 +128,7 @@ def _record_win32(u, hwnd, fg, psutil) -> Optional[WindowRecord]:  # pragma: no 
     h = int(hwnd)
     rec = WindowRecord(str(h), buf.value, exe, pid.value, cls.value,
                        Rect(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top),
-                       Rect(pt.x, pt.y, crc.right - crc.left, crc.bottom - crc.top), iconic, visible, h == fg)
+                       Rect(pt.x, pt.y, br.x - pt.x, br.y - pt.y), iconic, visible, h == fg)
     rec.extra["cloaked"] = _cloaked(h)
     return rec
 

@@ -177,3 +177,17 @@ yet (the game could not reach Supercell's servers at the time).
   `phase5_replay/` with marked-up pictures and `replay.json`.
 
 Still not done: tower health; the live app with the game running on the user's PC.
+
+## Simulator voice play on the user's PC (2026-12-05, from the user's screenshot)
+
+- The app opened with "Simulator: connected" and Execution on. Typed "Knight left bridge" was parsed as
+  deploy Knight → left_bridge (confidence 1.00).
+- It was **rejected** before any input: screen status "partial", no card slots, elixir unreadable.
+  Vision ran at 10.1 FPS (capture 18 ms).
+- Cause (from the code): the simulator's pygame window is not DPI aware. With Windows display
+  scaling above 100%, `GetClientRect` returns its unscaled size while `ClientToScreen` returns
+  real screen pixels. So the capture took only the top part of the stretched window. The arena
+  was visible, but the hand and elixir bar were cut off.
+- Fix: the client rectangle now comes from both corners through `ClientToScreen`, in screen
+  capture, the Win32 input backend and the window list. A new unit test covers the 125% case.
+  This has **not** been re-tested on Windows yet.
