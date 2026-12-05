@@ -88,8 +88,9 @@ class Win32Backend(InputBackend):
         if user32 is None:
             if not sys.platform.startswith("win"):
                 raise InputUnavailable("Win32Backend needs Windows")
-            user32 = ctypes.windll.user32
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
             shcore = shcore or getattr(ctypes.windll, "shcore", None)
+            self._declare(user32)
         self.u = user32
         try:  # physical pixels on high-DPI screens (same call the screen capture makes)
             if shcore is not None:
@@ -99,6 +100,24 @@ class Win32Backend(InputBackend):
                 self.u.SetProcessDPIAware()
             except Exception:
                 pass
+
+    def _declare(self, u) -> None:
+        """Window handles are pointer-sized on 64-bit Windows: declare the signatures so ctypes
+        neither truncates a handle to 32 bits nor guesses how to pass POINT."""
+        ct, wt = self._ct, self._wt
+        HWND = wt.HWND
+        sigs = {
+            "GetWindowTextLengthW": ([HWND], ct.c_int), "GetWindowTextW": ([HWND, wt.LPWSTR, ct.c_int], ct.c_int),
+            "GetClientRect": ([HWND, ct.POINTER(wt.RECT)], wt.BOOL),
+            "ClientToScreen": ([HWND, ct.POINTER(wt.POINT)], wt.BOOL),
+            "IsWindowVisible": ([HWND], wt.BOOL), "IsIconic": ([HWND], wt.BOOL),
+            "SetCursorPos": ([ct.c_int, ct.c_int], wt.BOOL), "GetCursorPos": ([ct.POINTER(wt.POINT)], wt.BOOL),
+            "WindowFromPoint": ([wt.POINT], HWND), "GetAncestor": ([HWND, wt.UINT], HWND),
+            "GetForegroundWindow": ([], HWND), "SetForegroundWindow": ([HWND], wt.BOOL),
+        }
+        for name, (args, res) in sigs.items():
+            fn = getattr(u, name)
+            fn.argtypes, fn.restype = args, res
 
     def _title(self, hwnd) -> str:
         n = self.u.GetWindowTextLengthW(hwnd)
@@ -119,10 +138,13 @@ class Win32Backend(InputBackend):
         found = []
 
         def cb(hwnd, _lparam):
-            if self.u.IsWindowVisible(hwnd) and not self.u.IsIconic(hwnd) and self._title(hwnd) == title:
-                r = self._client_rect(hwnd)
-                if r is not None:
-                    found.append(WindowInfo(hwnd, title, r))
+            try:  # an exception escaping a ctypes callback would silently stop the enumeration
+                if self.u.IsWindowVisible(hwnd) and not self.u.IsIconic(hwnd) and self._title(hwnd) == title:
+                    r = self._client_rect(hwnd)
+                    if r is not None:
+                        found.append(WindowInfo(hwnd, title, r))
+            except Exception:
+                pass
             return True
 
         if self._native:  # real user32 needs a C callback; the test double takes the function
