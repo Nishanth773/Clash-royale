@@ -62,3 +62,14 @@ def test_simulator_start_error_is_shown_once(tmp_path):
     msg = c.simulator_exit_error()
     assert "boom: no display" in msg and "simulator.log" in msg
     assert c.simulator_exit_error() is None
+
+
+def test_simulator_window_is_shrunk_to_fit_a_scaled_screen():
+    from royalevoice.simulator.main import fit_to_area
+
+    # 1080p at 125% scaling: the simulator sees a 1536x816 work area
+    w, h, (x, y) = fit_to_area(540, 960, None, (0, 0, 1536, 816))
+    assert y + h <= 816 and x + w <= 1536 and y >= 40  # all on screen, title bar too
+    assert abs(w / h - 540 / 960) < 0.01
+    assert fit_to_area(405, 720, (1100, 60), (0, 0, 1536, 816)) == (405, 720, (1100, 60))  # already fits
+    assert fit_to_area(540, 960, None, None) == (540, 960, None)  # not Windows: unchanged

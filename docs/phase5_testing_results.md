@@ -204,3 +204,11 @@ Still not done: tower health; the live app with the game running on the user's P
   - The simulator is placed with more room above the taskbar.
 - The crash was reproduced in a new test, which fails before the fix and passes after it. This
   has **not** been re-tested on Windows yet.
+
+### Third try (2026-12-05)
+
+- The app reported "Simulator: no window" because the simulator didn't start from the app. The
+  reason was hidden, so its output now goes to `simulator.log` and is shown in the app.
+- Started by hand, the simulator worked. Display scaling made its default 540x960 window about
+  1,200 px tall on a 1080p screen, though, so the hand and elixir bar were off screen. The
+  simulator now shrinks and moves itself to fit the Windows work area. Not re-tested on Windows yet.

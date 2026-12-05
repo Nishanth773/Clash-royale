@@ -80,6 +80,40 @@ def _keep_on_top() -> None:
         pass
 
 
+def _work_area() -> Optional[tuple[int, int, int, int]]:
+    """Windows: the desktop area without the taskbar, in this process's own (unscaled)
+    pixels, i.e. the same units as the window size we ask for. None elsewhere."""
+    if not sys.platform.startswith("win"):
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        rc = wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rc), 0):  # SPI_GETWORKAREA
+            return rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top
+    except Exception:
+        pass
+    return None
+
+
+def fit_to_area(width: int, height: int, pos: Optional[tuple[int, int]],
+                area: Optional[tuple[int, int, int, int]], title: int = 40) -> tuple[int, int, Optional[tuple[int, int]]]:
+    """Shrink the window (keeping its shape) and move it so all of it, title bar included,
+    is on screen. With display scaling a 960-high window is taller than a 1080p screen, and
+    the app can't read a hand or elixir bar that is off screen."""
+    if area is None:
+        return width, height, pos
+    ax, ay, aw, ah = area
+    k = min(1.0, (ah - title - 8) / height, (aw - 16) / width)
+    w, h = max(225, int(width * k)), max(400, int(height * k))
+    if pos is None:
+        pos = (ax + aw - w - 8, ay + title)  # right side of the screen
+    x = min(max(pos[0], ax), ax + aw - w)
+    y = min(max(pos[1], ay + title), ay + ah - h)
+    return w, h, (x, y)
+
+
 def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] = None,
         pos: Optional[tuple[int, int]] = None, on_top: bool = False) -> int:
     import pygame
@@ -88,6 +122,7 @@ def run(config: Optional[SimulatorConfig] = None, max_seconds: Optional[float] =
 
     config = config or SimulatorConfig()
     game = SimulatorGame(config)
+    config.width, config.height, pos = fit_to_area(config.width, config.height, pos, _work_area())
     if pos is not None:  # where the window opens (desktop pixels), e.g. beside the app
         os.environ["SDL_VIDEO_WINDOW_POS"] = f"{int(pos[0])},{int(pos[1])}"
     pygame.display.init()  # no audio subsystem needed
