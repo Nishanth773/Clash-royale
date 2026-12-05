@@ -153,14 +153,17 @@ def test_source_flags_frozen_and_black_frames():
     assert fb.meta["black"] and observe_state(fb).connection == "no_gameplay"
 
 
-def test_uncalibrated_original_game_state_recognises_nothing():
+def test_original_game_state_with_vision_off_recognises_nothing():
     img = np.random.default_rng(1).integers(0, 255, (1000, 600, 3), np.uint8)
     f = Frame(img, time.time(), 1, "window", (200, 100), 2.0, {"target": "original", "foreground": False,
                                                               "covered_points": [(260, 300)]})
-    st = observe_state(f)
+    st = observe_state(f, vision=False)
     assert st.target == ORIGINAL and st.screen_status == "not_calibrated" and st.connection == "connected"
     assert st.hand == [] and st.elixir is None and st.positions == {} and st.arena is None
-    assert any("not calibrated" in i for i in st.issues)
+    assert any("Unknown" in i for i in st.issues)
+    # with vision on, a picture that isn't a battle is "no_game": still nothing recognised
+    st2 = observe_state(f)
+    assert st2.screen_status == "no_game" and st2.hand == [] and st2.elixir is None and st2.positions == {}
     assert any("covers part of the game" in i for i in st.issues)
     assert any("not in the foreground" in i for i in st.issues)
 
@@ -200,7 +203,8 @@ def test_original_target_is_recommendation_only(original_app):
     assert c.submit_text("Knight left bridge")
     assert wait(lambda: c.history.latest() is not None and c.history.latest().commands[0].status == REJECTED)
     cmd = c.history.latest().commands[0]
-    assert cmd.validation == "not_in_gameplay" and cmd.result == "recommendation only"
+    # the fake window shows no battle: rejected (no battle on screen), and never executed
+    assert cmd.validation in ("not_in_gameplay", "simulator_disconnected") and cmd.result == "recommendation only"
     assert backend.presses == []
     assert c.target_status()["execution_note"] == EXECUTION_BLOCKED_REASON
 

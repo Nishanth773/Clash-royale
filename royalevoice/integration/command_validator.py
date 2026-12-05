@@ -124,7 +124,8 @@ class GameStateValidator:
         fail: list[tuple[Status, str]] = []
         # 1. connection / freshness / screen
         if not state.connected and state.connection != "stale":
-            fail.append((Status.SIMULATOR_DISCONNECTED, f"simulator connection: {state.connection}"))
+            what = "game" if state.target == "original" else "simulator"
+            fail.append((Status.SIMULATOR_DISCONNECTED, f"{what} connection: {state.connection}"))
         if state.connection == "stale" or state.age_s(now) > self.t.max_state_age_s:
             fail.append((Status.STALE_STATE, f"game state is {state.age_s(now):.1f}s old"))
         if state.screen_status != "gameplay":

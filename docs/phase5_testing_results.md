@@ -124,3 +124,34 @@ What the 40 frames show (viewed as contact sheets):
 Verdict: enough to confirm the layout, **not enough to calibrate**: 4 usable battle frames at a
 small window size. A second recording is needed: a battle past the tutorial, a taller window,
 and frames taken only while the battle runs.
+
+## Stage B, part 1: reading the real battle screen (2026-12-05)
+
+New: `royalevoice/targets/original_vision.py` (read-only), used by the app for the original
+target, and `scripts/phase5_card_templates.py` (the user teaches the app their cards on their
+PC). Measured on the user's own pictures, which stay off the repository:
+
+- **A**: the probe's 40 app captures (window client 466 x 734, Windows 11, Google Play Games).
+- **B**: the user's 2.5-minute screen recording (604 x 1040, 74 frames at 1 per 2 s).
+
+Layout: game picture inside the window = below the black title bar, right of the toolbar
+(found automatically on A: x 80, y 45, 386 x 689). Card slots, elixir bar and arena were
+measured on A and checked by overlaying them on A and B.
+
+| Check | Result | How it was checked |
+|---|---|---|
+| Battle vs other screens | A: 4/4 battle frames found, 0 of 36 other screens (victory, chests, menus, tutorial overlay, loading) called battle. B: 41/41 battle, 0/33 false | compared with what each frame shows (viewed by me) |
+| Elixir (whole number) | B: **41/41** equal to the number the game prints next to the bar; A: 4/4 | each bar viewed next to the reading |
+| Cards, same capture (B) | colour cards 96/99 right, 3 Unknown, **0 wrong**; greyed (not affordable) 23/24 right, 1 Unknown, 0 wrong; empty slot 8/8 | 8 templates cut from B, labelled by me; optimistic, since templates and test frames come from the same video |
+| Cards, other capture size (templates from B, read on A) | 11 of 13 cards right, 2 Unknown, **0 wrong**; 3/3 empty slots | the honest cross-check: different window size and capture method |
+| Vision time | about 23 ms per frame (Linux container) | `latency_ms.vision_total` |
+| Validator on A | e.g. "Giant left bridge" at elixir 6 with Giant in hand: `valid` (recommendation, execute=false); "Knight left bridge" at 2.1 elixir: `insufficient_elixir`; "Giant" not in hand: `card_unavailable` | `GameStateValidator` on real frames |
+
+Unknown cards came from cards that were moving (just dealt, being dragged, refill animation) or
+covered by the mouse pointer. Unknown is shown as such; the app never guesses a name.
+
+Not done yet: the next-card preview, tower health, and anything on the user's PC with their own
+templates (the card tool has only been run here, on the user's recording, with my labels).
+Arena positions are a fixed layout measured on A (mapping confidence 0.6), not detected live.
+
+Tests (synthetic pictures only, not real-game evidence): `tests/test_original_vision.py` (14).

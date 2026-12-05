@@ -58,16 +58,29 @@ not covered: put RoyaleVoice beside it or on a second monitor. The header shows:
 | too small | make the game window bigger (at least 300 × 300) |
 | connected | capturing the game |
 | stale | the picture stopped changing for 3 s (frozen or paused) |
-| no gameplay | the captured window is black (capture blocked by the host) |
+| no gameplay | no battle on screen (menu, chest, loading, an overlay), or the window is black |
 
-Until Stage B calibrates vision on real screenshots, the app shows the live game but recognises
-nothing: cards, elixir and arena stay **N/A**, and every command is answered with
-`not_in_gameplay`. That is deliberate. The simulator's templates and colours are never
-applied to the real game, so nothing is guessed.
+During a battle the app reads, from the picture only: the elixir (from the pink bar), the four
+hand cards (only after you teach it your cards, step 3; until then they show **Unknown**) and the
+arena positions (left bridge, right tower, ...). Commands are checked against that and answered
+as recommendations; you tap the cards yourself. The simulator's templates and colours are never
+applied to the real game.
 
-## 3. Screenshots for Stage B (calibration)
+## 3. Teach the app your cards (Stage B)
 
-`python scripts\phase5_probe.py --save 40 --every 3` during a **Training Camp** battle (against
-the AI, not other players) saves 40 frames. Card artwork in these frames belongs to Supercell.
-The card templates made from them stay on your PC (`%APPDATA%\RoyaleVoice\original_templates`)
-and are never committed to the public repository.
+1. Make the game window tall (fully above the taskbar), start a **Training Camp** battle and
+   wait until your 4 cards and the elixir bar are visible.
+2. `python scripts\phase5_probe.py --delay 5 --save 60 --every 2`, click the game, keep playing
+   until it prints `full report`.
+3. `python scripts\phase5_card_templates.py`
+   It finds the battle screenshots, cuts out your hand cards, groups identical ones, and asks
+   for each card's name once (a picture window opens; the file is also in
+   `%APPDATA%\RoyaleVoice\original_templates\_review`). Type the name, e.g. `Knight` or
+   `mini pekka`, or press Enter to skip. A second picture of a card you already named is skipped.
+4. `python scripts\phase5_card_templates.py --list` shows what it knows. Restart the app.
+
+Repeat steps 1–3 with other decks to add more cards. Card artwork belongs to Supercell: the
+pictures stay on your PC (`%APPDATA%\RoyaleVoice\original_templates`) and are never committed
+to the public repository. A screen recording (.mp4) also works:
+`python scripts\phase5_card_templates.py recording.mp4 --viewport x,y,w,h` (x,y,w,h = where the
+game picture is inside the video).

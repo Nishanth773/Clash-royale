@@ -61,7 +61,9 @@ royalevoice/hud           Phase 4 desktop app: AppController (no Qt) + PySide6 M
 - The ORIGINAL Clash Royale is a read-only target: window lookup, screen capture, vision,
   recommendations. No input path (Supercell ToS 1.1 forbids automation software/bots).
   royalevoice/targets must not import execution or any input API (test enforces it).
-- Never apply simulator templates/colours to real-game frames; until calibrated, everything is Unknown.
+- Never apply simulator templates/colours to real-game frames. Real-game reading lives in
+  targets/original_vision.py (layout measured on the user's captures); cards come only from the
+  user's own templates, otherwise Unknown.
 - Real-game card templates are Supercell artwork: keep them in the user folder, never commit them.
 - Don't claim anything about the real game from fakes; real-game results come from the user's PC.
 

@@ -195,7 +195,8 @@ def test_game_target_selector_original_is_read_only(qapp, tmp_path):
     try:
         assert pump(qapp, lambda: w.exec_toggle.text() == "Execution: on" and w.exec_toggle.isEnabled())
         w.target_box.setCurrentIndex(w.target_box.findData("original"))
-        assert pump(qapp, lambda: w.sim_badge_title.text() == "Clash Royale" and w.sim_badge.text() == "connected")
+        # the fake window shows noise, not a battle: captured, but "no gameplay" (Phase 5 Stage B vision)
+        assert pump(qapp, lambda: w.sim_badge_title.text() == "Clash Royale" and w.sim_badge.text() == "no gameplay")
         assert not w.exec_toggle.isEnabled() and w.exec_toggle.text() == "Execution: off"
         assert w.preview_panel.title.text() == "LIVE ORIGINAL GAME"
         assert "Terms of Service" in w.exec_state.text()

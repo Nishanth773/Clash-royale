@@ -220,8 +220,9 @@ input), then add `--real-voice --skip-safety` and speak when asked to test your 
 `python -m royalevoice hud --target original` (or **Game → Original Clash Royale** in the header)
 watches the window titled "Clash Royale" and checks your commands against it. It never sends
 input to the original game: Supercell's Terms of Service forbid automation software and bots.
-You play the cards; the app recommends. Real-game vision is not calibrated yet, so cards and elixir
-show N/A for now. Setup and the read-only probe: [docs/phase5_original_game_setup.md](docs/phase5_original_game_setup.md).
+You play the cards; the app recommends. During a battle it reads elixir, arena positions and,
+after you teach it your cards with `scripts/phase5_card_templates.py`, your hand. Setup, the
+read-only probe and card learning: [docs/phase5_original_game_setup.md](docs/phase5_original_game_setup.md).
 
 ## What it understands
 

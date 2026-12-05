@@ -67,17 +67,18 @@ class HudPipeline(VisionPipeline):
     """The normal vision pipeline; it also keeps the frame it just analysed, so the preview
     shows exactly the pixels the GameState came from (no second pipeline, no extra capture)."""
 
-    def __init__(self, *a, observe_only: bool = False, **kw) -> None:
+    def __init__(self, *a, observe_only: bool = False, original_vision=None, **kw) -> None:
         super().__init__(*a, **kw)
+        self.original_vision = original_vision
         self._frame_lock = threading.Lock()
         self.last_frame: Optional[Frame] = None
-        # Phase 5: original-game frames before Stage B calibration: capture and preview only,
-        # nothing recognised (simulator templates/colours are never applied to real-game pixels)
+        # Phase 5: original-game frames are read by targets.original_vision (Stage B layout + the
+        # user's own card templates); simulator templates/colours are never applied to them
         self.observe_only = observe_only
 
     def process(self, frame: Frame, capture_errors_in_row: int = 0) -> GameState:
         if self.observe_only:
-            st = observe_state(frame, capture_errors_in_row)
+            st = observe_state(frame, capture_errors_in_row, vision=self.original_vision)
         else:
             st = super().process(frame, capture_errors_in_row)
         with self._frame_lock:
@@ -131,7 +132,12 @@ class AppController:
         self.target = get_target(self.prefs.game_target)
         self.store = GameStateStore()
         self.store.add_listener(self.metrics.on_state)
-        self.pipeline = HudPipeline(Calibration.load(), observe_only=self.target.key == ORIGINAL)
+        ov = None
+        if self.target.key == ORIGINAL:  # Phase 5 Stage B: the user's own card templates, from the user folder
+            from ..targets.original_vision import OriginalVision, original_templates_dir
+
+            ov = OriginalVision(templates_dir=original_templates_dir(self.user_dir))
+        self.pipeline = HudPipeline(Calibration.load(), observe_only=self.target.key == ORIGINAL, original_vision=ov)
         self.source = (self._source_factory or self._default_source)()
         self.vision = VisionService(ScreenCapture(self.source, fps=self.prefs.capture_fps), self.pipeline, self.store)
         self.exec_cfg.enabled = bool(self.prefs.execution_on_launch or self.exec_cfg.enabled)
