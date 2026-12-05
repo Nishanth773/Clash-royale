@@ -155,3 +155,11 @@ templates (the card tool has only been run here, on the user's recording, with m
 Arena positions are a fixed layout measured on A (mapping confidence 0.6), not detected live.
 
 Tests (synthetic pictures only, not real-game evidence): `tests/test_original_vision.py` (14).
+
+### Card tool on the user's PC (2026-12-05, from the user's screenshot)
+
+`scripts\phase5_card_templates.py` ran on the user's Windows PC on their screen recording
+(`--viewport 31,15,545,973`): 148 pictures, 74 in battle, 212 clear hand cards, 13 groups. The
+user named 8; `--list` reports "8 cards learned ... Archers, Arrows, Fireball, Giant, Knight,
+Mini P.E.K.K.A, Minions, Musketeer". Live reading in the app with these templates is not tested
+yet (the game could not reach Supercell's servers at the time).
